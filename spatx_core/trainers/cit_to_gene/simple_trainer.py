@@ -1,4 +1,6 @@
 import os
+import logging
+
 import torch
 import torch.optim as optim
 import numpy as np
@@ -9,6 +11,8 @@ from ...data import Data
 from ...data_adapters import BreastDataAdapter
 from ...datasets.cit_to_gene import CITDataset
 from ...models.cit_to_gene import CIT, CITGenePredictor, CombinedLoss
+
+logger = logging.getLogger(__name__)
 
 class Results:
     def __init__(self, save_path: str | None = None):
@@ -180,6 +184,7 @@ class SimpleCITTrainer:
                  results_path: str | None = None,
                  batch_size = 8,
                  num_workers = 4,
+                 log_interval: int = 1,
                  ):
         if len(train_adapter) == 0 or len(validation_adapter) == 0:
             raise ValueError("Empty dataset detected")
@@ -194,6 +199,7 @@ class SimpleCITTrainer:
         self.learning_rate = learning_rate
         self.batch_size = batch_size
         self.num_workers = num_workers
+        self.log_interval = log_interval
         if device not in ['cpu', 'cuda', None]:
             raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
         if device == 'cuda' and (not torch.cuda.is_available):
@@ -218,6 +224,24 @@ class SimpleCITTrainer:
         validation_dataloader = DataLoader(dataset=validation_dataset, batch_size=self.batch_size, 
                                          shuffle=False, num_workers=self.num_workers)
         
+        # Log training initialization
+        logger.info("=" * 60)
+        logger.info("Training Initialization")
+        logger.info("=" * 60)
+        logger.info(f"Starting training with {self.num_epochs} epochs")
+        logger.info(f"Train dataset: {len(train_dataset)} samples")
+        logger.info(f"Validation dataset: {len(validation_dataset)} samples")
+        logger.info(f"Batch size: {self.batch_size}")
+        logger.info(f"Learning rate: {self.learning_rate}")
+        logger.info(f"Device: {self.device}")
+        logger.info(f"Number of genes: {self.num_genes}")
+        logger.info(f"Log interval: {self.log_interval} batch(es)")
+        if self.results.save_path:
+            logger.info(f"Results will be saved to: {self.results.save_path}")
+        else:
+            logger.info("Results will not be saved to file")
+        logger.info("=" * 60)
+        
         # Initialize model and training components
         cit_backbone = CIT(img_size=224, in_chans=3,
                           embed_dim=96,
@@ -234,7 +258,10 @@ class SimpleCITTrainer:
         
         # Training loop
         for epoch in range(self.num_epochs):
+            logger.info(f"\nEpoch {epoch + 1}/{self.num_epochs} started")
+            
             # Training phase
+            logger.info("Training phase started")
             model.train()
             train_loss = 0.0
             train_predictions = []
@@ -258,6 +285,11 @@ class SimpleCITTrainer:
                 train_predictions.append(predictions.detach())
                 train_targets.append(expressions.detach())
                 train_loss += loss.item()
+                
+                # Log batch progress
+                if (batch_idx + 1) % self.log_interval == 0:
+                    progress = (batch_idx + 1) / len(train_dataloader) * 100
+                    logger.info(f"Epoch {epoch + 1}: Batch {batch_idx + 1}/{len(train_dataloader)} processed ({progress:.1f}%) - Loss: {loss.item():.6f}")
             
             # Compute epoch metrics for training
             avg_train_loss = train_loss / len(train_dataloader)
@@ -267,7 +299,10 @@ class SimpleCITTrainer:
                                      train_predictions, train_targets, 
                                      avg_train_loss)
             
+            logger.info(f"Training phase completed - Average Loss: {avg_train_loss:.6f}")
+            
             # Validation phase
+            logger.info("Validation phase started")
             model.eval()
             val_loss = 0.0
             val_predictions = []
@@ -294,8 +329,20 @@ class SimpleCITTrainer:
                                      val_predictions, val_targets,
                                      avg_val_loss)
             
+            logger.info(f"Validation phase completed - Average Loss: {avg_val_loss:.6f}")
+            
+            # Calculate validation metrics for logging
+            val_mean_pearson = self.results.val_metrics['mean_pearson'][-1]
+            
+            # Epoch summary
+            logger.info(f"Epoch {epoch + 1} Summary:")
+            logger.info(f"  Train Loss: {avg_train_loss:.6f}")
+            logger.info(f"  Val Loss: {avg_val_loss:.6f}")
+            logger.info(f"  Val Pearson: {val_mean_pearson:.6f}")
+            
             # Save best model
             if avg_val_loss < best_val_loss:
+                logger.info(f"New best validation loss: {avg_val_loss:.6f} (improved from {best_val_loss:.6f})")
                 best_val_loss = avg_val_loss
                 best_model_state = model.state_dict()
             torch.cuda.empty_cache()
@@ -303,5 +350,18 @@ class SimpleCITTrainer:
         # Restore best model
         if best_model_state is not None:
             model.load_state_dict(best_model_state)
+            logger.info("Best model restored")
+        
+        # Training completion logging
+        logger.info("=" * 60)
+        logger.info("Training Completed Successfully")
+        logger.info("=" * 60)
+        logger.info(f"Best validation loss achieved: {best_val_loss:.6f}")
+        logger.info(f"Best validation loss epoch: {self.results.best_epoch}")
+        logger.info(f"Best overall mean loss: {self.results.best_metrics['overall']['best_mean_loss']:.6f}")
+        logger.info(f"Best overall mean Pearson: {self.results.best_metrics['overall']['best_mean_pearson']:.6f}")
+        if self.results.save_path:
+            logger.info(f"Detailed results saved to: {self.results.save_path}")
+        logger.info("=" * 60)
         
         return model, self.results

@@ -3,7 +3,7 @@ import os
 import pandas as pd
 
 from .base_data_adapter import BaseDataAdapter
-from ..data import DataPoint
+from ..data import DataPoint, PredictionDataPoint
 
 class BreastDataAdapter(BaseDataAdapter):
     name = 'Breast Data Adapter'
@@ -54,6 +54,52 @@ class BreastDataAdapter(BaseDataAdapter):
             wsi_id= wsi_id,
             barcode= barcode,
             )
+
+    def __len__(self):
+        return len(self.df)
+    
+class BreastPredictionDataAdapter(BaseDataAdapter):
+    name = 'Breast Prediction Data Adapter'
+    
+    def __init__(self, image_dir: str, prediction_csv: str, wsi_ids: list[str]):
+        if not os.path.exists(image_dir):
+            raise ValueError(f"The path {image_dir} does not exist")
+        if not os.path.exists(prediction_csv):
+            raise FileNotFoundError(f"The file {prediction_csv} does not exist")
+        self.image_dir = image_dir
+        self.prediction_csv = prediction_csv
+        self.df: pd.DataFrame = pd.read_csv(self.prediction_csv) #type: ignore
+        self.wsi_ids = wsi_ids
+        
+        # Check required columns
+        required_cols = ['barcode', 'id', 'x_pixel', 'y_pixel']
+        missing = [col for col in required_cols if col not in self.df.columns]
+        if missing:
+            raise ValueError(f"The following required columns are missing in DataFrame: {missing}")
+        
+        missing_wsi_ids = [wsi for wsi in self.wsi_ids if wsi not in self.df['id'].unique()]
+        if missing_wsi_ids:
+            raise ValueError(f"The following WSI IDs are missing in the CSV: {missing_wsi_ids}")
+        
+        # Filter dataframe to only include specified WSI IDs
+        self.df = self.df[self.df['id'].isin(self.wsi_ids)] #type: ignore
+
+    def __getitem__(self, idx: int):
+        row = self.df.iloc[idx]
+        barcode = row['barcode']
+        wsi_id = row['id']
+        img_patch_name = f"{barcode}_{wsi_id}.png"
+        img_patch_path = os.path.join(self.image_dir, img_patch_name)
+        if not os.path.exists(img_patch_path):
+            raise FileNotFoundError(f"Image patch not found: {img_patch_path}")
+        
+        return PredictionDataPoint(
+            x=row['x_pixel'],
+            y=row['y_pixel'],
+            img_patch_path=img_patch_path,
+            wsi_id=wsi_id,
+            barcode=barcode,
+        )
 
     def __len__(self):
         return len(self.df)
