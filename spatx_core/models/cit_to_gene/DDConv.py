@@ -9,11 +9,11 @@ from torch.nn.modules.conv import _ConvNd
 from torch.nn.modules.utils import _pair
 from torch.nn.parameter import Parameter
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 class DDConv(nn.Module):
-    def __init__(self, inc, outc, kernel_size=3, padding=1, stride=1, bias=None, modulation=False):
+    def __init__(self, inc, outc, device : str ,kernel_size=3, padding=1, stride=1, bias=None, modulation=False):
         super(DDConv, self).__init__()
+        self.device = device
         self.kernel_size = kernel_size
         self.padding = padding
         self.stride = stride
@@ -47,7 +47,7 @@ class DDConv(nn.Module):
         if self.padding:
             x = self.zero_padding(x)
 
-        p = self._get_p(offset, dtype).to(device)
+        p = self._get_p(offset, dtype).to(self.device)
 
         p = p.contiguous().permute(0, 2, 3, 1)
         q_lt = p.detach().floor()
@@ -108,8 +108,8 @@ class DDConv(nn.Module):
     def _get_p(self, offset, dtype):
         N, h, w = offset.size(1)//2, offset.size(2), offset.size(3)
 
-        p_n = self._get_p_n(N, dtype).to(device)
-        p_0 = self._get_p_0(h, w, N, dtype).to(device)
+        p_n = self._get_p_n(N, dtype).to(self.device)
+        p_0 = self._get_p_0(h, w, N, dtype).to(self.device)
         p = p_0 + p_n + offset
         return p
 

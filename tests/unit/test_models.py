@@ -10,18 +10,19 @@ def test_cit_model_initialization():
         in_chans=3,
         embed_dim=96,
         depths=[2,2,6,2],
-        num_heads=[3,6,12,24]
+        num_heads=[3,6,12,24],
+        device= 'cuda'
     )
     assert cit is not None
 
 def test_citgene_predictor_initialization():
-    cit = CIT(img_size=224, in_chans=3)
+    cit = CIT(img_size=224, in_chans=3, device= 'cuda')
     model = CITGenePredictor(cit, num_genes=50)
     assert model is not None
 
 def test_model_forward_pass(device):
     # Create model
-    cit = CIT(img_size=224, in_chans=3)
+    cit = CIT(img_size=224, in_chans=3, device = 'cuda')
     model = CITGenePredictor(cit, num_genes=50)
     model.to(device)
     
@@ -40,7 +41,7 @@ def test_model_forward_pass(device):
 
 def test_loss_computation(device):
     # Create model and loss
-    cit = CIT(img_size=224, in_chans=3)
+    cit = CIT(img_size=224, in_chans=3, device= 'cuda')
     model = CITGenePredictor(cit, num_genes=50)
     criterion = CombinedLoss(alpha=0.5, reg=1.0)
     model.to(device)
@@ -69,7 +70,7 @@ def test_loss_computation(device):
 @pytest.mark.parametrize("batch_size", [1, 2, 4, 8])
 def test_different_batch_sizes(batch_size, device):
     # Create model
-    cit = CIT(img_size=224, in_chans=3)
+    cit = CIT(img_size=224, in_chans=3, device= 'cuda')
     model = CITGenePredictor(cit, num_genes=50)
     model.to(device)
     

@@ -10,12 +10,18 @@ class BreastDataAdapter(BaseDataAdapter):
     name = 'Breast Data Adapter'
     
     def __init__(self, image_dir : str, breast_csv : str, wsi_ids : list[str], gene_ids : list[str]):
+        if not os.path.exists(image_dir):
+            raise ValueError(f"The path {image_dir} does not exists")
+        if not os.path.exists(breast_csv):
+            raise FileNotFoundError(f"The file {breast_csv} does not exists")
         self.image_dir = image_dir
         self.breast_csv = breast_csv
-        self.df = pd.read_csv(self.breast_csv)
-        # Get all columns that are gene names (excluding metadata columns)
-        metadata_cols = ['barcode', 'id', 'x_pixel', 'y_pixel', 'combined_text']
+        self.df : pd.DataFrame = pd.read_csv(self.breast_csv)
         self.wsi_ids = wsi_ids
+        missing_wsi_ids = [wsi for wsi in self.wsi_ids if wsi not in self.df['id'].unique()]
+        if missing_wsi_ids:
+            raise ValueError(f"The following WSI IDs are missing in the CSV: {missing_wsi_ids}")
+        metadata_cols = ['barcode', 'id', 'x_pixel', 'y_pixel', 'combined_text']
         self.gene_ids = sorted(gene_ids)
         if len(gene_ids) != len(set(gene_ids)):
             duplicates = [gene for gene in gene_ids if gene_ids.count(gene) > 1]
@@ -46,7 +52,8 @@ class BreastDataAdapter(BaseDataAdapter):
             y = row['y_pixel'],
             img_patch_path= img_patch_path,
             gene_expression= gene_expression,
-            wsi_id= wsi_id
+            wsi_id= wsi_id,
+            barcode= barcode,
             )
 
     def __len__(self):

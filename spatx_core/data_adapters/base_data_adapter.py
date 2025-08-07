@@ -17,9 +17,11 @@ class BaseDataAdapter(ABC):
         '''
         Should be implemented to return a data point in a format the the standard Data class requires
         '''
+        pass
     
     @abstractmethod
-    def __len__(self):
+    def __len__(self) -> int:
         '''
         Should be implemented to return the length of data in a format the the standard Data class requires
         '''
+        pass

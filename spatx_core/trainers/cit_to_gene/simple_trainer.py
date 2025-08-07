@@ -176,8 +176,8 @@ class SimpleCITTrainer:
                  validation_adapter : BreastDataAdapter,
                  num_epochs: int = 100, 
                  learning_rate: float = 0.001, 
-                 device: str = None,
-                 results_path: str = None,
+                 device: str  = 'cuda',
+                 results_path: str | None = None,
                  batch_size = 8,
                  num_workers = 4,
                  ):
@@ -196,7 +196,9 @@ class SimpleCITTrainer:
         self.num_workers = num_workers
         if device not in ['cpu', 'cuda', None]:
             raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
-        self.device = device if device else ('cuda' if torch.cuda.is_available() else 'cpu')
+        if device == 'cuda' and (not torch.cuda.is_available):
+            raise ValueError("Cuda is not available, please don't use")
+        self.device = device
         self.results = Results(save_path=results_path)
         if results_path:
             os.makedirs(results_path, exist_ok=True)
@@ -220,7 +222,8 @@ class SimpleCITTrainer:
         cit_backbone = CIT(img_size=224, in_chans=3,
                           embed_dim=96,
                           depths=[2,2,6,2],
-                          num_heads=[3,6,12,24])
+                          num_heads=[3,6,12,24],
+                          device= self.device)
         model = CITGenePredictor(cit_backbone, num_genes=self.num_genes)
         model.to(self.device)
         

@@ -1,6 +1,5 @@
 import torch
 import torch.nn as nn
-# assume DDConv, GhostModule, BasicLayer, etc., and CIT class are imported from your module
 
 class GeneTransformerHead(nn.Module):
     """
