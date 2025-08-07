@@ -1,24 +1,186 @@
+import os
 import torch
 import torch.optim as optim
+import numpy as np
 from torch.utils.data import DataLoader
+from scipy.stats import pearsonr
+from spatx_core.core.evaluators.results import Results  # Import the Results class
 
 from spatx_core.core.data import Data
 from spatx_core.core.data_adaptors import BreastDataAdapter
 from spatx_core.core.datasets.cit_to_gene import CITDataset
 from spatx_core.core.models.cit_to_gene import CIT, CITGenePredictor, CombinedLoss
 
-class SimpleCITTrainer:
-    def __init__(self,  train_data_adapter : BreastDataAdapter, validation_data_adapter : BreastDataAdapter, num_genes : int = 50, batch_size : int = 16, num_workers : int = 1, device : str = 'cpu', num_epochs : int = 10):
-        self.num_genes = num_genes
-        self.batch_size = batch_size
-        self.num_workers = num_workers
-        self.train_data = Data(adapter= train_data_adapter)
-        self.validation_data = Data(adapter= validation_data_adapter)
+class Results:
+    def __init__(self, save_path: str | None = None):
+        # Storage for per-epoch metrics
+        self.train_metrics = {
+            'per_gene_loss': [],      # List[List[float]] - [epoch][gene_idx]
+            'per_gene_pearson': [],   # List[List[float]] - [epoch][gene_idx]
+            'mean_loss': [],          # List[float] - [epoch]
+            'mean_pearson': [],       # List[float] - [epoch]
+            'loss_variance': [],      # List[float] - [epoch]
+            'pearson_variance': []    # List[float] - [epoch]
+        }
+        
+        self.val_metrics = {
+            'per_gene_loss': [],
+            'per_gene_pearson': [],
+            'mean_loss': [],
+            'mean_pearson': [],
+            'loss_variance': [],
+            'pearson_variance': []
+        }
+        
+        # Best metrics tracking
+        self.best_metrics = {
+            'per_gene': {
+                'best_loss': None,        # List[float] - best loss per gene
+                'best_pearson': None,     # List[float] - best pearson per gene
+                'best_loss_epoch': None,  # List[int] - epoch of best loss per gene
+                'best_pearson_epoch': None # List[int] - epoch of best pearson per gene
+            },
+            'overall': {
+                'best_mean_loss': float('inf'),
+                'best_mean_pearson': -1.0,
+                'best_loss_epoch': 0,
+                'best_pearson_epoch': 0
+            }
+        }
+        
+        self.save_path = save_path
+        self.best_epoch = 0
+        self.best_val_loss = float('inf')
+        
+    def update_metrics(self, epoch: int, phase: str,
+                      all_predictions: torch.Tensor, all_targets: torch.Tensor,
+                      epoch_loss: float):
+        """Update metrics for given epoch and phase (train/val)"""
+        metrics = self.train_metrics if phase == 'train' else self.val_metrics
+        
+        # Convert to numpy for calculations
+        preds = all_predictions.cpu().numpy()
+        targets = all_targets.cpu().numpy()
+        
+        # Per-gene metrics
+        num_genes = preds.shape[1]
+        per_gene_loss = []
+        per_gene_pearson = []
+        
+        for g in range(num_genes):
+            # MSE per gene
+            gene_loss = np.mean((preds[:, g] - targets[:, g]) ** 2)
+            per_gene_loss.append(float(gene_loss))
+            
+            # Pearson correlation per gene
+            try:
+                pc, _ = pearsonr(preds[:, g], targets[:, g])
+                per_gene_pearson.append(float(pc) if not np.isnan(pc) else 0.0)
+            except:
+                per_gene_pearson.append(0.0)
+        
+        # Update metrics
+        metrics['per_gene_loss'].append(per_gene_loss)
+        metrics['per_gene_pearson'].append(per_gene_pearson)
+        metrics['mean_loss'].append(float(epoch_loss))
+        mean_pearson = float(np.mean(per_gene_pearson))
+        metrics['mean_pearson'].append(mean_pearson)
+        metrics['loss_variance'].append(float(np.var(per_gene_loss)))
+        metrics['pearson_variance'].append(float(np.var(per_gene_pearson)))
+        
+        # Update best metrics if this is validation phase
+        if phase == 'val':
+            # Initialize best metrics arrays if not done yet
+            if self.best_metrics['per_gene']['best_loss'] is None:
+                num_genes = len(per_gene_loss)
+                self.best_metrics['per_gene']['best_loss'] = [float('inf')] * num_genes
+                self.best_metrics['per_gene']['best_pearson'] = [-1.0] * num_genes
+                self.best_metrics['per_gene']['best_loss_epoch'] = [0] * num_genes
+                self.best_metrics['per_gene']['best_pearson_epoch'] = [0] * num_genes
+            
+            # Update per-gene best metrics
+            for g in range(len(per_gene_loss)):
+                if per_gene_loss[g] < self.best_metrics['per_gene']['best_loss'][g]:
+                    self.best_metrics['per_gene']['best_loss'][g] = per_gene_loss[g]
+                    self.best_metrics['per_gene']['best_loss_epoch'][g] = epoch
+                
+                if per_gene_pearson[g] > self.best_metrics['per_gene']['best_pearson'][g]:
+                    self.best_metrics['per_gene']['best_pearson'][g] = per_gene_pearson[g]
+                    self.best_metrics['per_gene']['best_pearson_epoch'][g] = epoch
+            
+            # Update overall best metrics
+            if epoch_loss < self.best_metrics['overall']['best_mean_loss']:
+                self.best_metrics['overall']['best_mean_loss'] = epoch_loss
+                self.best_metrics['overall']['best_loss_epoch'] = epoch
+            
+            if mean_pearson > self.best_metrics['overall']['best_mean_pearson']:
+                self.best_metrics['overall']['best_mean_pearson'] = mean_pearson
+                self.best_metrics['overall']['best_pearson_epoch'] = epoch
+            
+            # Update best validation loss for model saving
+            if epoch_loss < self.best_val_loss:
+                self.best_val_loss = epoch_loss
+                self.best_epoch = epoch
+                self._save_metrics()
+    
+    def _save_metrics(self):
+        """Save metrics to file if save_path is provided"""
+        if not self.save_path:
+            return
+            
+        os.makedirs(self.save_path, exist_ok=True)
+        
+        # Save metrics to files
+        for phase in ['train', 'val']:
+            metrics = self.train_metrics if phase == 'train' else self.val_metrics
+            
+            # Save detailed results
+            with open(os.path.join(self.save_path, f'{phase}_metrics.txt'), 'w') as f:
+                # Write best overall metrics
+                f.write("Best Overall Metrics:\n")
+                f.write("=" * 50 + "\n")
+                f.write(f"Best Mean Loss: {self.best_metrics['overall']['best_mean_loss']:.6f} "
+                       f"(Epoch {self.best_metrics['overall']['best_loss_epoch']})\n")
+                f.write(f"Best Mean Pearson: {self.best_metrics['overall']['best_mean_pearson']:.6f} "
+                       f"(Epoch {self.best_metrics['overall']['best_pearson_epoch']})\n")
+                f.write("\nBest Per-Gene Metrics:\n")
+                f.write("-" * 40 + "\n")
+                
+                # Write best per-gene metrics
+                for g in range(len(self.best_metrics['per_gene']['best_loss'])):
+                    f.write(f"Gene {g}:\n")
+                    f.write(f"  Best Loss: {self.best_metrics['per_gene']['best_loss'][g]:.6f} "
+                           f"(Epoch {self.best_metrics['per_gene']['best_loss_epoch'][g]})\n")
+                    f.write(f"  Best Pearson: {self.best_metrics['per_gene']['best_pearson'][g]:.6f} "
+                           f"(Epoch {self.best_metrics['per_gene']['best_pearson_epoch'][g]})\n")
+                
+                f.write("\nPer-Epoch Metrics:\n")
+                f.write("=" * 50 + "\n\n")
+                
+                # Write per-epoch metrics
+                for epoch in range(len(metrics['mean_loss'])):
+                    f.write(f"Epoch {epoch}:\n")
+                    f.write(f"Mean Loss: {metrics['mean_loss'][epoch]:.6f}\n")
+                    f.write(f"Mean Pearson: {metrics['mean_pearson'][epoch]:.6f}\n")
+                    f.write(f"Loss Variance: {metrics['loss_variance'][epoch]:.6f}\n")
+                    f.write(f"Pearson Variance: {metrics['pearson_variance'][epoch]:.6f}\n")
+                    f.write("\nPer-gene metrics:\n")
+                    for g in range(len(metrics['per_gene_loss'][epoch])):
+                        f.write(f"Gene {g}: Loss={metrics['per_gene_loss'][epoch][g]:.6f}, "
+                               f"Pearson={metrics['per_gene_pearson'][epoch][g]:.6f}\n")
+                    f.write("\n" + "-"*40 + "\n")
+
+    
+class SimpleTrainer:
+    def __init__(self, 
+                 num_epochs: int = 100, 
+                 learning_rate: float = 0.001, 
+                 device: str = None,
+                 results_path: str = None):
         self.num_epochs = num_epochs
-        if (device == 'cpu') or (device == 'cuda' and torch.cuda.is_available()):
-            self.device = device
-        else:
-            raise ValueError('Please check is torch.cuda.is_available() is True, before trying to use "cuda" device')
+        self.learning_rate = learning_rate
+        self.device = device if device else ('cuda' if torch.cuda.is_available() else 'cpu')
+        self.results = Results(save_path=results_path)
 
     def train(self):
         # Initialize datasets and dataloaders
@@ -47,6 +209,9 @@ class SimpleCITTrainer:
             # Training phase
             model.train()
             train_loss = 0.0
+            train_predictions = []
+            train_targets = []
+            
             for batch_idx, (images, expressions, _) in enumerate(train_dataloader):
                 # Move batch to device
                 images = images.to(self.device)
@@ -61,13 +226,25 @@ class SimpleCITTrainer:
                 loss.backward()
                 optimizer.step()
                 
+                # Collect predictions and targets for metrics
+                train_predictions.append(predictions.detach())
+                train_targets.append(expressions.detach())
                 train_loss += loss.item()
             
+            # Compute epoch metrics for training
             avg_train_loss = train_loss / len(train_dataloader)
+            train_predictions = torch.cat(train_predictions, dim=0)
+            train_targets = torch.cat(train_targets, dim=0)
+            self.results.update_metrics(epoch, 'train', 
+                                     train_predictions, train_targets, 
+                                     avg_train_loss)
             
             # Validation phase
             model.eval()
             val_loss = 0.0
+            val_predictions = []
+            val_targets = []
+            
             with torch.no_grad():
                 for images, expressions, _ in validation_dataloader:
                     images = images.to(self.device)
@@ -75,9 +252,19 @@ class SimpleCITTrainer:
                     
                     predictions = model(images)
                     loss = criterion(predictions, expressions)
+                    
+                    # Collect predictions and targets for metrics
+                    val_predictions.append(predictions)
+                    val_targets.append(expressions)
                     val_loss += loss.item()
             
+            # Compute epoch metrics for validation
             avg_val_loss = val_loss / len(validation_dataloader)
+            val_predictions = torch.cat(val_predictions, dim=0)
+            val_targets = torch.cat(val_targets, dim=0)
+            self.results.update_metrics(epoch, 'val',
+                                     val_predictions, val_targets,
+                                     avg_val_loss)
             
             # Save best model
             if avg_val_loss < best_val_loss:
@@ -88,10 +275,4 @@ class SimpleCITTrainer:
         if best_model_state is not None:
             model.load_state_dict(best_model_state)
         
-        return model
-
-        
-
-
-
-        
+        return model, self.results
