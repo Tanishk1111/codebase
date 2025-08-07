@@ -179,8 +179,17 @@ class SimpleCITTrainer:
                  device: str = None,
                  results_path: str = None,
                  batch_size = 8,
-                 num_workers = 4
+                 num_workers = 4,
                  ):
+        if len(train_adapter) == 0 or len(validation_adapter) == 0:
+            raise ValueError("Empty dataset detected")
+        if batch_size > len(train_adapter):
+            raise ValueError("Batch size cannot be larger than train dataset size")
+        if batch_size > len(validation_adapter):
+            raise ValueError("Batch size cannot be larger than validation dataset size")
+        if set(train_adapter.gene_ids) != set(validation_adapter.gene_ids):
+            raise ValueError("Train and validation adapters must have the same gene IDs")
+        
         self.num_epochs = num_epochs
         self.learning_rate = learning_rate
         self.batch_size = batch_size
@@ -189,12 +198,14 @@ class SimpleCITTrainer:
             raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
         self.device = device if device else ('cuda' if torch.cuda.is_available() else 'cpu')
         self.results = Results(save_path=results_path)
+        if results_path:
+            os.makedirs(results_path, exist_ok=True)
+        if results_path and not os.access(os.path.dirname(results_path), os.W_OK):
+            raise ValueError(f"Results path {results_path} is not writable")
         self.train_data = Data(train_adapter)
         self.validation_data = Data(validation_adapter)
-        
-        # Get number of genes from the adapter
-        _, expressions, _ = self.train_data[0]
-        self.num_genes = expressions.shape[0]
+        self.gene_ids = train_adapter.gene_ids
+        self.num_genes = len(self.gene_ids)
 
     def train(self):
         # Initialize datasets and dataloaders
@@ -213,8 +224,8 @@ class SimpleCITTrainer:
         model = CITGenePredictor(cit_backbone, num_genes=self.num_genes)
         model.to(self.device)
         
-        optimizer = optim.Adam(model.parameters(), lr=1e-4)
-        criterion = CombinedLoss(alpha=0.5, reg=1.0)
+        optimizer = optim.Adam(model.parameters(), lr= self.learning_rate)
+        criterion = CombinedLoss(alpha=0.5, reg=1.0).to(self.device)
         best_val_loss = float('inf')
         best_model_state = None
         
@@ -283,7 +294,8 @@ class SimpleCITTrainer:
             # Save best model
             if avg_val_loss < best_val_loss:
                 best_val_loss = avg_val_loss
-                best_model_state = model.state_dict().copy()
+                best_model_state = model.state_dict()
+            torch.cuda.empty_cache()
         
         # Restore best model
         if best_model_state is not None:

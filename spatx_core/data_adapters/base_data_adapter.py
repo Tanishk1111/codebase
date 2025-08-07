@@ -9,7 +9,7 @@ class BaseDataAdapter(ABC):
     name = 'Unnamed Adapter'
 
     @abstractmethod
-    def __init__(self):
+    def __init__(self, gene_ids: list[str], *args, **kwargs):
         pass
     
     @abstractmethod
