@@ -23,7 +23,7 @@ class Data:
         if not self._validate_adapter():
             raise ValueError(f"The adapter : {self.adapter.name} is not returning a standard data point")
     
-    def __getitem__(self, idx) -> DataPoint:
+    def __getitem__(self, idx : int) -> DataPoint:
         # Delegate to adapter for actual data loading
         return self.adapter[idx]
     
@@ -36,7 +36,7 @@ class Data:
         Function to check weather the adapter's __get_item__ returns the data in a format which is standardised here
         '''
         if len(self.adapter) > 0:
-             if isinstance(self.adapter[0], DataPoint):
+             if isinstance(self.adapter[0], DataPoint): # type: ignore
                 return self.adapter[0].validate_datapoint(adapter_name= self.adapter.name)
              return False
         warnings.warn(f"The Current Data adapter: {self.adapter.name} is providing zero data length", UserWarning)

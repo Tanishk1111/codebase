@@ -1,6 +1,6 @@
 import torch
 from torch.utils.data import Dataset
-from torchvision import transforms
+from torchvision import transforms #type: ignore
 from PIL import Image
 
 from ...data import Data
@@ -30,7 +30,7 @@ class CITDataset(Dataset):
     def __len__(self):
         return len(self.data)
     
-    def __getitem__(self, idx):
+    def __getitem__(self, idx : int):
         """
         Get a single sample from the dataset.
         

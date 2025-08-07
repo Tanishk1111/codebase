@@ -9,11 +9,11 @@ class BaseDataAdapter(ABC):
     name = 'Unnamed Adapter'
 
     @abstractmethod
-    def __init__(self, gene_ids: list[str], *args, **kwargs):
+    def __init__(self, gene_ids: list[str], *args, **kwargs): # type: ignore
         pass
     
     @abstractmethod
-    def __getitem__(self, idx) -> DataPoint:
+    def __getitem__(self, idx : int) -> DataPoint:
         '''
         Should be implemented to return a data point in a format the the standard Data class requires
         '''
