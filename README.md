@@ -14,7 +14,7 @@ SpatX Core provides a flexible architecture for building spatial transcriptomics
    - `Data`: Base class that standardizes spatial transcriptomics data format
    - `DataPoint`: Container for single spatial transcriptomics observation
 
-2. **Data Adapters** (`core/data_adaptors/`)
+2. **Data Adapters** (`core/data_adapters/`)
    - `BaseDataAdapter`: Abstract interface for data source implementations
    - `BreastDataAdapter`: Implementation for breast cancer spatial data
    - Custom adapters can be created for new data sources
@@ -48,8 +48,8 @@ pip install -e .
 ## Quick Start
 
 ```python
-from spatx_core.core.data_adaptors import BreastDataAdapter
-from spatx_core.core.trainers import SimpleCITTrainer
+from spatx_core.data_adapters import BreastDataAdapter
+from spatx_core.trainers import SimpleCITTrainer
 
 # Create data adapters
 train_adapter = BreastDataAdapter(
@@ -78,9 +78,9 @@ model = trainer.train()
 
 ### Adding New Data Sources
 
-1. Create a new adapter in `core/data_adaptors/`:
+1. Create a new adapter in `core/data_adapters/`:
 ```python
-from spatx_core.core.data_adaptors import BaseDataAdapter
+from spatx_core.data_adapters import BaseDataAdapter
 
 class NewDataAdapter(BaseDataAdapter):
     def __init__(self, ...):
@@ -131,7 +131,7 @@ spatx_core/
 │   ├── data/
 │   │   ├── __init__.py
 │   │   └── data.py
-│   ├── data_adaptors/
+│   ├── data_adapters/
 │   │   ├── __init__.py
 │   │   ├── base_data_adapter.py
 │   │   └── breast_csv.py

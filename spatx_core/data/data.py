@@ -1,7 +1,11 @@
+from __future__ import annotations
 import warnings
+from typing import TYPE_CHECKING
 
-from spatx_core.core.data_adaptors import BaseDataAdapter
-from spatx_core.core.data import DataPoint
+if TYPE_CHECKING:
+    from ..data_adapters.base_data_adapter import BaseDataAdapter
+from .data_point import DataPoint
+
 class Data:
     '''
     This is the standard data class that standardizes the data format of spatial transcriptomics data, for any model
@@ -16,8 +20,8 @@ class Data:
     '''
     def __init__(self, adapter: BaseDataAdapter):
         self.adapter = adapter
-        if not self._validate_adaptor():
-            raise ValueError(f"The Adaptor : {self.adapter.name} is not returning a standard data point")
+        if not self._validate_adapter():
+            raise ValueError(f"The adapter : {self.adapter.name} is not returning a standard data point")
     
     def __getitem__(self, idx) -> DataPoint:
         # Delegate to adapter for actual data loading
@@ -27,7 +31,7 @@ class Data:
         return len(self.adapter)
     
 
-    def _validate_adaptor(self):
+    def _validate_adapter(self):
         '''
         Function to check weather the adapter's __get_item__ returns the data in a format which is standardised here
         '''
@@ -35,4 +39,4 @@ class Data:
              if isinstance(self.adapter[0], DataPoint):
                 return self.adapter[0].validate_datapoint(adapter_name= self.adapter.name)
              return False
-        warnings.warn(f"The Current Data Adaptor: {self.adapter.name} is providing zero data length", UserWarning)
+        warnings.warn(f"The Current Data adapter: {self.adapter.name} is providing zero data length", UserWarning)

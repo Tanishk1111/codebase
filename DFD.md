@@ -26,17 +26,28 @@ flowchart TD
 ## 2. Model Architecture & Training
 ```mermaid
 flowchart TD
+    subgraph Data Flow
+        Train_Adp[Train Adapter<br>TENX99,TENX95,<br>NCBI783,NCBI784] --> |get_items| TrainD[Train Data]
+        Val_Adp[Validation Adapter<br>NCBI785] --> |get_items| ValD[Validation Data]
+        TrainD --> |CITDataset| DL1[Train DataLoader<br>batch_size=8<br>shuffle=True]
+        ValD --> |CITDataset| DL2[Val DataLoader<br>batch_size=8<br>shuffle=False]
+    end
+
     subgraph Model Components
         CIT[CIT Backbone<br>Vision Transformer] --> |Feature Extraction| CITG[CITGenePredictor]
         CITG --> |Forward Pass| Pred[Predictions<br>num_genes dim]
     end
 
     subgraph Training Loop
-        DL1[Train DataLoader] --> |Batch| Proc[Process Batch]
-        Proc --> |Images + Labels| CITG
+        DL1 --> |Training Batch| TProc[Training Process]
+        TProc --> |Images + Labels| CITG
         CITG --> |Predictions| Loss[CombinedLoss<br>alpha=0.5, reg=1.0]
         Loss --> |Gradient| Opt[Adam Optimizer<br>lr=0.001]
         Opt --> |Update| CITG
+        
+        DL2 --> |Validation Batch| VProc[Validation Process]
+        VProc --> |Images + Labels| CITG
+        CITG --> |Val Predictions| Loss
     end
 
     subgraph Metrics Tracking
@@ -44,6 +55,10 @@ flowchart TD
         Pred --> |predictions| Res
         Labels[Ground Truth] --> |targets| Res
         Res --> |update_metrics| MT[Metrics Tracking<br>- per_gene_loss<br>- per_gene_pearson<br>- mean_loss<br>- mean_pearson<br>- loss_variance<br>- pearson_variance]
+        
+        MT --> |Training Metrics| Train_MT[Train Metrics<br>Per Epoch]
+        MT --> |Validation Metrics| Val_MT[Validation Metrics<br>Per Epoch]
+        Val_MT --> |Compare| Best[Best Model State<br>Lowest Val Loss]
     end
 ```
 

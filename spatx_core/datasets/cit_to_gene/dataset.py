@@ -3,7 +3,7 @@ from torch.utils.data import Dataset
 from torchvision import transforms
 from PIL import Image
 
-from spatx_core.core.data import Data
+from ...data import Data
 
 class CITDataset(Dataset):
     '''

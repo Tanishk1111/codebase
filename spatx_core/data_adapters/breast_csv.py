@@ -3,8 +3,8 @@ import os
 import pandas as pd
 import torch
 
-from spatx_core.core.data_adaptors import BaseDataAdapter
-from spatx_core.core.data import DataPoint
+from .base_data_adapter import BaseDataAdapter
+from ..data import DataPoint
 
 class BreastDataAdapter(BaseDataAdapter):
     name = 'Breast Data Adapter'

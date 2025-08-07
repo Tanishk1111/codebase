@@ -5,10 +5,10 @@ import numpy as np
 from torch.utils.data import DataLoader
 from scipy.stats import pearsonr
 
-from spatx_core.core.data import Data
-from spatx_core.core.data_adaptors import BreastDataAdapter
-from spatx_core.core.datasets.cit_to_gene import CITDataset
-from spatx_core.core.models.cit_to_gene import CIT, CITGenePredictor, CombinedLoss
+from ...data import Data
+from ...data_adapters import BreastDataAdapter
+from ...datasets.cit_to_gene import CITDataset
+from ...models.cit_to_gene import CIT, CITGenePredictor, CombinedLoss
 
 class Results:
     def __init__(self, save_path: str | None = None):

@@ -17,7 +17,7 @@ from torch.nn import init
 from torch.nn import Module, Conv2d, Parameter, Softmax
 from einops.layers.torch import Rearrange
 
-from core.models.cit_to_gene.DDConv import DDConv
+from .DDConv import DDConv
 
 
 class PatchEmbed(nn.Module):

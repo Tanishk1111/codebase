@@ -1,6 +1,9 @@
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from abc import ABC, abstractmethod
 
-from spatx_core.core.data import DataPoint
+if TYPE_CHECKING:
+    from ..data import DataPoint
 
 class BaseDataAdapter(ABC):
     name = 'Unnamed Adapter'
