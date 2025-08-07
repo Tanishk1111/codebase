@@ -4,7 +4,6 @@ import torch.optim as optim
 import numpy as np
 from torch.utils.data import DataLoader
 from scipy.stats import pearsonr
-from spatx_core.core.evaluators.results import Results  # Import the Results class
 
 from spatx_core.core.data import Data
 from spatx_core.core.data_adaptors import BreastDataAdapter
@@ -171,16 +170,31 @@ class Results:
                     f.write("\n" + "-"*40 + "\n")
 
     
-class SimpleTrainer:
+class SimpleCITTrainer:
     def __init__(self, 
+                 train_adapter : BreastDataAdapter,
+                 validation_adapter : BreastDataAdapter,
                  num_epochs: int = 100, 
                  learning_rate: float = 0.001, 
                  device: str = None,
-                 results_path: str = None):
+                 results_path: str = None,
+                 batch_size = 8,
+                 num_workers = 4
+                 ):
         self.num_epochs = num_epochs
         self.learning_rate = learning_rate
+        self.batch_size = batch_size
+        self.num_workers = num_workers
+        if device not in ['cpu', 'cuda', None]:
+            raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
         self.device = device if device else ('cuda' if torch.cuda.is_available() else 'cpu')
         self.results = Results(save_path=results_path)
+        self.train_data = Data(train_adapter)
+        self.validation_data = Data(validation_adapter)
+        
+        # Get number of genes from the adapter
+        _, expressions, _ = self.train_data[0]
+        self.num_genes = expressions.shape[0]
 
     def train(self):
         # Initialize datasets and dataloaders
