@@ -1,0 +1,13 @@
+'''
+The Data Adapter classes, are responsible to convert the unorganised or randomly downloaded data from some website, into Standard Data Class Objects
+A Data Adapter class should be created when, a new data source is to be incorporated into the ecosystem.
+
+While doing training of the model, simply use this classes to tell where is the data located to the model, and give this as input to the Trainer Classes
+'''
+from spatx_core.core.data_adaptors.breast_csv import BreastDataAdapter
+from spatx_core.core.data_adaptors.base_data_adapter import BaseDataAdapter
+
+__all__ = [
+    'BaseDataAdapter',
+    'BreastDataAdapter',
+]

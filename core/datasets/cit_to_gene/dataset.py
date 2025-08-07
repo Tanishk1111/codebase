@@ -1,0 +1,58 @@
+import torch
+from torch.utils.data import Dataset
+from torchvision import transforms
+from PIL import Image
+
+from spatx_core.core.data import Data
+
+class CITDataset(Dataset):
+    '''
+    This class is for providing data to the CitToGene model.
+    
+    Returns:
+        tuple: (image_tensor, expression_tensor, sample_id)
+            - image_tensor: torch.Tensor of shape [3, 224, 224], normalized with ImageNet stats
+            - expression_tensor: torch.Tensor of shape [num_genes], containing gene expression values
+            - sample_id: str, unique identifier for the sample
+    '''
+    def __init__(self, data: Data):
+        self.data = data
+        # Define standard image transformations for CIT model
+        self.transform = transforms.Compose([
+            transforms.Resize((224, 224)),
+            transforms.ToTensor(),
+            transforms.Normalize(
+                mean=[0.485, 0.456, 0.406],  # ImageNet stats
+                std=[0.229, 0.224, 0.225]
+            )
+        ])
+
+    def __len__(self):
+        return len(self.data)
+    
+    def __getitem__(self, idx):
+        """
+        Get a single sample from the dataset.
+        
+        Args:
+            idx (int): Index of the sample to fetch
+            
+        Returns:
+            tuple: (image_tensor, expression_tensor, sample_id)
+        """
+        # Get data point from the Data class
+        datapoint = self.data[idx]
+        
+        # Load and transform image
+        image = Image.open(datapoint.img_patch_path).convert('RGB')
+        image_tensor = self.transform(image)
+        
+        # Convert gene expression dictionary to tensor
+        # Ensure consistent gene ordering by sorting keys
+        gene_names = sorted(datapoint.gene_expression.keys())
+        expression_values = [datapoint.gene_expression[gene] for gene in gene_names]
+        expression_tensor = torch.tensor(expression_values, dtype=torch.float32)
+        
+        # Create sample ID from coordinates
+        sample_id = f"{datapoint.barcode}_{datapoint.wsi_id}"
+        return image_tensor, expression_tensor, sample_id
