@@ -12,7 +12,7 @@ import math
 import torch.nn as nn
 import torch.utils.checkpoint as checkpoint
 from einops import rearrange
-from timm.models.layers import DropPath, to_2tuple, trunc_normal_
+from timm.layers import DropPath, to_2tuple, trunc_normal_
 from torch.nn import init
 from torch.nn import Module, Conv2d, Parameter, Softmax
 from einops.layers.torch import Rearrange
