@@ -12,3 +12,6 @@ wheels/
 # Testing
 .pytest_cache/
 tests/test_data/
+
+#models
+*.pth
