@@ -202,7 +202,7 @@ class SimpleCITTrainer:
         self.log_interval = log_interval
         if device not in ['cpu', 'cuda', None]:
             raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
-        if device == 'cuda' and (not torch.cuda.is_available):
+        if device == 'cuda' and (not torch.cuda.is_available()):
             raise ValueError("Cuda is not available, please don't use")
         self.device = device
         self.results = Results(save_path=results_path)
