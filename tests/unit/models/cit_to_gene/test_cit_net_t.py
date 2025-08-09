@@ -5,7 +5,7 @@ import pytest
 import torch
 import torch.nn as nn
 
-from spatx_core.models.cit_to_gene.CiT_Net_T import CiT_Net_T, PatchEmbed, DropPath, Mlp, CiTBlock, CiTAttention
+from spatx_core.models.cit_to_gene.CiT_Net_T import CIT, PatchEmbed, DropPath, Mlp, CiTBlock, CiTAttention
 
 
 class TestPatchEmbed:
@@ -286,7 +286,7 @@ class TestCiTNetT:
     
     def test_init_default(self, device):
         """Test CiT_Net_T initialization with default parameters."""
-        model = CiT_Net_T()
+        model = CIT()
         
         assert model.num_classes == 1000
         assert len(model.blocks) == 12  # Default depth
@@ -303,7 +303,7 @@ class TestCiTNetT:
         depth = 6
         num_heads = 6
         
-        model = CiT_Net_T(
+        model = CIT(
             img_size=img_size, patch_size=patch_size,
             num_classes=num_classes, embed_dim=embed_dim,
             depth=depth, num_heads=num_heads
@@ -317,7 +317,7 @@ class TestCiTNetT:
     def test_forward(self, device):
         """Test CiT_Net_T forward pass."""
         batch_size = 2
-        model = CiT_Net_T(img_size=224, num_classes=1000)
+        model = CIT(img_size=224, num_classes=1000)
         model.to(device)
         
         x = torch.randn(batch_size, 3, 224, 224, device=device)
@@ -328,7 +328,7 @@ class TestCiTNetT:
     
     def test_forward_different_sizes(self, device):
         """Test CiT_Net_T with different input and output sizes."""
-        model = CiT_Net_T(img_size=112, patch_size=8, num_classes=200, embed_dim=384)
+        model = CIT(img_size=112, patch_size=8, num_classes=200, embed_dim=384)
         model.to(device)
         
         x = torch.randn(1, 3, 112, 112, device=device)
@@ -339,7 +339,7 @@ class TestCiTNetT:
     
     def test_feature_extraction(self, device):
         """Test CiT_Net_T feature extraction (without final head)."""
-        model = CiT_Net_T(embed_dim=384, depth=6)
+        model = CIT(embed_dim=384, depth=6)
         model.to(device)
         
         x = torch.randn(2, 3, 224, 224, device=device)
@@ -364,7 +364,7 @@ class TestCiTNetT:
     
     def test_gradient_computation(self, device):
         """Test gradient computation through CiT_Net_T."""
-        model = CiT_Net_T(img_size=112, num_classes=10, embed_dim=192, depth=3)
+        model = CIT(img_size=112, num_classes=10, embed_dim=192, depth=3)
         model.to(device)
         
         x = torch.randn(1, 3, 112, 112, device=device, requires_grad=True)
@@ -385,7 +385,7 @@ class TestCiTNetT:
     
     def test_eval_mode(self, device):
         """Test CiT_Net_T in evaluation mode."""
-        model = CiT_Net_T(img_size=224, num_classes=100)
+        model = CIT(img_size=224, num_classes=100)
         model.to(device)
         model.eval()
         
@@ -400,7 +400,7 @@ class TestCiTNetT:
     
     def test_parameter_count(self, device):
         """Test that model has reasonable number of parameters."""
-        model = CiT_Net_T(embed_dim=384, depth=6, num_heads=6)
+        model = CIT(embed_dim=384, depth=6, num_heads=6)
         
         total_params = sum(p.numel() for p in model.parameters())
         trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -412,7 +412,7 @@ class TestCiTNetT:
     
     def test_device_consistency(self, device):
         """Test that all model operations stay on correct device."""
-        model = CiT_Net_T(img_size=112, embed_dim=192)
+        model = CIT(img_size=112, embed_dim=192)
         model.to(device)
         
         x = torch.randn(1, 3, 112, 112, device=device)
