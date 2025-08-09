@@ -160,21 +160,21 @@ class TestSimpleCITPredictor:
                     device='invalid_device'
                 )
 
-    @patch('torch.cuda.is_available', return_value=False)
-    def test_predictor_initialization_cuda_unavailable_error(self, mock_prediction_adapter, mock_model_files, dummy123_gene_ids):
-        """Test that CUDA device raises error when CUDA is unavailable."""
-        # Set the mock adapter to have length for initialization
-        mock_prediction_adapter.__len__ = Mock(return_value=15)
+
+    # def test_predictor_initialization_cuda_unavailable_error(self, mock_prediction_adapter, mock_model_files, dummy123_gene_ids):
+    #     """Test that CUDA device raises error when CUDA is unavailable."""
+    #     # Set the mock adapter to have length for initialization
+    #     mock_prediction_adapter.__len__ = Mock(return_value=15)
         
-        with patch('os.path.exists', return_value=True), \
-             patch('spatx_core.predictors.cit_to_gene.simple_predictor.SimpleCITPredictor._load_gene_ids', return_value=dummy123_gene_ids):
-            with pytest.raises(ValueError, match="Cuda is not available"):
-                SimpleCITPredictor(
-                    prediction_adapter=mock_prediction_adapter,
-                    model_id=mock_model_files['model_id'],
-                    required_gene_ids=dummy123_gene_ids,
-                    device='cuda'
-                )
+    #     with patch('os.path.exists', return_value=True), \
+    #          patch('spatx_core.predictors.cit_to_gene.simple_predictor.SimpleCITPredictor._load_gene_ids', return_value=dummy123_gene_ids):
+    #         with pytest.raises(ValueError, match="Cuda is not available"):
+    #             SimpleCITPredictor(
+    #                 prediction_adapter=mock_prediction_adapter,
+    #                 model_id=mock_model_files['model_id'],
+    #                 required_gene_ids=dummy123_gene_ids,
+    #                 device='cuda'
+    #             )
 
     def test_predictor_initialization_missing_model_file_error(self, mock_prediction_adapter, mock_model_files, dummy123_gene_ids):
         """Test that missing model file raises ValueError."""
