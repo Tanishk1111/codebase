@@ -10,9 +10,8 @@ from spatx_core.models.cit_to_gene.DDConv import DDConv, SConv2D, _routing
 
 class TestDDConv:
     """Test DDConv (Dynamic Deformable Convolution) implementation."""
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_init_basic(self, device):
+
+    def test_init_basic(self):
         """Test DDConv initialization with basic parameters."""
         inc, outc = 64, 128
         ddconv = DDConv(inc, outc)
@@ -25,8 +24,7 @@ class TestDDConv:
         assert isinstance(ddconv.p_conv, SConv2D)
         assert ddconv.m_conv is None  # No modulation by default
     
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_init_with_modulation(self, device):
+    def test_init_with_modulation(self):
         """Test DDConv initialization with modulation enabled."""
         inc, outc = 32, 64
         ddconv = DDConv(inc, outc, modulation=True)
@@ -36,9 +34,8 @@ class TestDDConv:
         assert isinstance(ddconv.conv, SConv2D)
         assert isinstance(ddconv.p_conv, SConv2D)
         assert isinstance(ddconv.m_conv, SConv2D)
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_init_custom_parameters(self, device):
+
+    def test_init_custom_parameters(self):
         """Test DDConv initialization with custom parameters."""
         inc, outc = 16, 32
         kernel_size = 5
@@ -53,17 +50,16 @@ class TestDDConv:
         assert ddconv.kernel_size == kernel_size
         assert ddconv.padding == padding
         assert ddconv.stride == stride
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_forward_basic(self, device):
+
+    def test_forward_basic(self):
         """Test basic forward pass without modulation."""
         inc, outc = 16, 32
         batch_size, height, width = 2, 32, 32
     
         ddconv = DDConv(inc, outc)
-        ddconv.to(device)
         
-        x = torch.randn(batch_size, inc, height, width, device=device)
+        
+        x = torch.randn(batch_size, inc, height, width)
         output = ddconv(x)
         
         # Check output shape - depends on conv implementation but should be valid
@@ -71,49 +67,43 @@ class TestDDConv:
         assert output.size(0) == batch_size
         assert output.size(1) == outc
         assert torch.isfinite(output).all()
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_forward_with_modulation(self, device):
+
+    def test_forward_with_modulation(self):
         """Test forward pass with modulation enabled."""
         inc, outc = 16, 32
         batch_size, height, width = 2, 24, 24
         
         ddconv = DDConv(inc, outc, modulation=True)
-        ddconv.to(device)
         
-        x = torch.randn(batch_size, inc, height, width, device=device)
+        x = torch.randn(batch_size, inc, height, width)
         output = ddconv(x)
         
         assert output.dim() == 4
         assert output.size(0) == batch_size
         assert output.size(1) == outc
         assert torch.isfinite(output).all()
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_forward_different_sizes(self, device):
+
+    def test_forward_different_sizes(self):
         """Test forward pass with different input sizes."""
         inc, outc = 8, 16
         ddconv = DDConv(inc, outc)
-        ddconv.to(device)
-        
+
         # Test different input sizes
         for height, width in [(16, 16), (32, 24), (28, 28)]:
-            x = torch.randn(1, inc, height, width, device=device)
+            x = torch.randn(1, inc, height, width)
             output = ddconv(x)
             
             assert output.dim() == 4
             assert output.size(0) == 1
             assert output.size(1) == outc
             assert torch.isfinite(output).all()
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_gradient_computation(self, device):
+
+    def test_gradient_computation(self):
         """Test gradient computation through DDConv."""
         inc, outc = 8, 16
         ddconv = DDConv(inc, outc)
-        ddconv.to(device)
         
-        x = torch.randn(2, inc, 16, 16, device=device, requires_grad=True)
+        x = torch.randn(2, inc, 16, 16, requires_grad=True)
         output = ddconv(x)
         loss = output.sum()
         
@@ -129,29 +119,15 @@ class TestDDConv:
                 assert param.grad is not None
                 assert torch.isfinite(param.grad).all()
     
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_device_consistency(self, device):
-        """Test that DDConv operations stay on correct device."""
-        inc, outc = 4, 8
-        ddconv = DDConv(inc, outc)
-        ddconv.to(device)
-        
-        x = torch.randn(1, inc, 8, 8, device=device)
-        output = ddconv(x)
-        
-        assert output.device == device
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_p_conv_initialization(self, device):
+    def test_p_conv_initialization(self):
         """Test that p_conv weights are initialized to zero."""
         inc, outc = 4, 8
         ddconv = DDConv(inc, outc)
         
         # p_conv weights should be initialized to zero
         assert torch.allclose(ddconv.p_conv.weight, torch.zeros_like(ddconv.p_conv.weight))
-    
-    @pytest.mark.skip(reason="DDConv no longer accepts a device parameter")
-    def test_m_conv_initialization(self, device):
+
+    def test_m_conv_initialization(self):
         """Test that m_conv weights are initialized to zero when modulation is enabled."""
         inc, outc = 4, 8
         ddconv = DDConv(inc, outc, modulation=True)

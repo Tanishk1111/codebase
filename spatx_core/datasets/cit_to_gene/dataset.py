@@ -1,5 +1,6 @@
 import os
 import torch
+from torch import Tensor
 from torch.utils.data import Dataset
 from torchvision import transforms #type: ignore
 from PIL import Image
@@ -46,7 +47,7 @@ class CITDataset(Dataset):
         
         # Load and transform image
         image = Image.open(datapoint.img_patch_path).convert('RGB')
-        image_tensor = self.transform(image)
+        image_tensor : Tensor = self.transform(image)
         
         # Convert gene expression dictionary to tensor
         # Ensure consistent gene ordering by sorting keys

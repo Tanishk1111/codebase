@@ -23,13 +23,15 @@ class DDConv(nn.Module):
 
         self.p_conv = SConv2D(inc, 2*kernel_size*kernel_size, kernel_size=3, padding=1, stride=stride)
         nn.init.constant_(self.p_conv.weight, 0)
-        self.p_conv.register_backward_hook(self._set_lr) #type: ignore
+        self.p_conv.register_full_backward_hook(self._set_lr) #type: ignore
 
         self.modulation = modulation
         if modulation:
             self.m_conv = SConv2D(inc, kernel_size*kernel_size, kernel_size=3, padding=1, stride=stride)
             nn.init.constant_(self.m_conv.weight, 0)
-            self.m_conv.register_backward_hook(self._set_lr) #type: ignore
+            self.m_conv.register_full_backward_hook(self._set_lr) #type: ignore
+        else:
+            self.m_conv = None
 
     @staticmethod
     def _set_lr(module, grad_input, grad_output): #type: ignore
