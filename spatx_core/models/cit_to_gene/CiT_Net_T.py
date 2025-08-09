@@ -12,7 +12,9 @@ import math
 import torch.nn as nn
 import torch.utils.checkpoint as checkpoint
 from einops import rearrange
-from timm.layers import DropPath, to_2tuple, trunc_normal_
+from timm.layers.drop import DropPath
+from timm.layers.helpers import to_2tuple
+from timm.layers.weight_init import trunc_normal_
 from torch.nn import init
 from torch.nn import Module, Conv2d, Parameter, Softmax
 from einops.layers.torch import Rearrange
@@ -675,16 +677,15 @@ class up_conv(nn.Module):
         return x
 
 class conv_block_DDConv(nn.Module):
-    def __init__(self, ch_in, ch_out, device : str):
+    def __init__(self, ch_in, ch_out):
         super(conv_block_DDConv, self).__init__()
-        self.device = device
         self.conv = nn.Sequential(
-            DDConv(ch_in, ch_out, device= self.device, kernel_size=3, stride=1, padding=1),
+            DDConv(ch_in, ch_out, kernel_size=3, stride=1, padding=1),
 
             nn.BatchNorm2d(ch_out),
             nn.ReLU(inplace=True),
 
-            DDConv(ch_out, ch_out, device= self.device, kernel_size=3, stride=1, padding=1),
+            DDConv(ch_out, ch_out, kernel_size=3, stride=1, padding=1),
 
             nn.BatchNorm2d(ch_out),
             nn.ReLU(inplace=True)
@@ -695,13 +696,12 @@ class conv_block_DDConv(nn.Module):
         return x
 
 class up_conv_DDConv(nn.Module):
-    def __init__(self, ch_in, ch_out, device):
+    def __init__(self, ch_in : int, ch_out :int):
         super(up_conv_DDConv, self).__init__()
-        self.device = device
         self.up = nn.Sequential(
             nn.Upsample(scale_factor=2),
 
-            DDConv(ch_in, ch_out, device= self.device, kernel_size=1),
+            DDConv(ch_in, ch_out,kernel_size=1),
 
             nn.BatchNorm2d(ch_out),
             nn.ReLU(inplace=True)
@@ -760,14 +760,13 @@ class ConvMixer(nn.Module):
         return x
 
 class CIT(nn.Module):
-    def __init__(self, device : str, img_size=224, patch_size=4, in_chans=3, out_chans=1,
+    def __init__(self, img_size=224, patch_size=4, in_chans=3, out_chans=1,
                  embed_dim=96, depths=[2, 2, 6, 2], depths_decoder=[1, 2, 2, 2], num_heads=[3, 6, 12, 24],
                  window_size=7, mlp_ratio=4., qkv_bias=True, qk_scale=None,
                  drop_rate=0., attn_drop_rate=0., drop_path_rate=0.1,
                  norm_layer=nn.LayerNorm, ape=True, patch_norm=True,
                  use_checkpoint=False, final_upsample="expand_first", **kwargs):
         super().__init__()
-        self.device = device
         self.out_channel = out_chans
         self.num_layers = len(depths)
         self.ape = ape
@@ -941,16 +940,16 @@ class CIT(nn.Module):
         self.maxpool = nn.MaxPool2d(kernel_size=2, stride=2)
         self.Conv1e = conv_block(ch_in=48, ch_out=self.embed_dim * 1)
         self.Conv1s = conv_block(ch_in=48, ch_out=self.embed_dim * 1)
-        self.Conv2e = conv_block_DDConv(ch_in=self.embed_dim * 1, ch_out=self.embed_dim * 2, device= self.device)
-        self.Conv3e = conv_block_DDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 4, device= self.device)
-        self.Conv4e = conv_block_DDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 8, device= self.device)
-        self.Up4d = up_conv_DDConv(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4, device= self.device)
-      #  self.Up4d = up_conv_DDConv(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 8, device= self.device)
+        self.Conv2e = conv_block_DDConv(ch_in=self.embed_dim * 1, ch_out=self.embed_dim * 2)
+        self.Conv3e = conv_block_DDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 4)
+        self.Conv4e = conv_block_DDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 8)
+        self.Up4d = up_conv_DDConv(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4)
+      #  self.Up4d = up_conv_DDConv(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 8)
         self.Up_conv4d = conv_block(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4)
        # self.Up_conv4d = conv_block(ch_in=self.embed_dim * 8 + self.embed_dim * 4, ch_out=self.embed_dim * 8)
-        self.Up3d = up_conv_DDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2, device= self.device)
+        self.Up3d = up_conv_DDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2)
         self.Up_conv3d = conv_block(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2)
-        self.Up2d = up_conv_DDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1, device= self.device)
+        self.Up2d = up_conv_DDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1)
         self.Up_conv2d = conv_block(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1)
         self.Mid_Conv1 = nn.Conv2d(self.embed_dim * 2, self.embed_dim * 1, kernel_size=1, stride=1, padding=0)
         self.Mid_Conv2 = nn.Conv2d(self.embed_dim * 4, self.embed_dim * 2, kernel_size=1, stride=1, padding=0)

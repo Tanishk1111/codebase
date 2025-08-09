@@ -1,19 +1,20 @@
 """
 Dynamic Deformable Convolution
 """
+from typing import Union, Tuple, cast, List
+
 import torch
-from torch import nn
+from torch import nn, Tensor
 import torch.nn.functional as F
 import functools
-from torch.nn.modules.conv import _ConvNd
-from torch.nn.modules.utils import _pair
+from torch.nn.modules.conv import _ConvNd #type: ignore
+from torch.nn.modules.utils import _pair  #type: ignore
 from torch.nn.parameter import Parameter
 
 
 class DDConv(nn.Module):
-    def __init__(self, inc, outc, device : str ,kernel_size=3, padding=1, stride=1, bias=None, modulation=False):
-        super(DDConv, self).__init__()
-        self.device = device
+    def __init__(self, inc : int , outc : int ,kernel_size : int =3, padding : int =1, stride : int =1, bias : bool | None =None, modulation : bool =False) -> None:
+        super(DDConv, self).__init__() #type: ignore
         self.kernel_size = kernel_size
         self.padding = padding
         self.stride = stride
@@ -22,21 +23,58 @@ class DDConv(nn.Module):
 
         self.p_conv = SConv2D(inc, 2*kernel_size*kernel_size, kernel_size=3, padding=1, stride=stride)
         nn.init.constant_(self.p_conv.weight, 0)
-        self.p_conv.register_backward_hook(self._set_lr)
+        self.p_conv.register_backward_hook(self._set_lr) #type: ignore
 
         self.modulation = modulation
         if modulation:
             self.m_conv = SConv2D(inc, kernel_size*kernel_size, kernel_size=3, padding=1, stride=stride)
             nn.init.constant_(self.m_conv.weight, 0)
-            self.m_conv.register_backward_hook(self._set_lr)
+            self.m_conv.register_backward_hook(self._set_lr) #type: ignore
 
     @staticmethod
-    def _set_lr(module, grad_input, grad_output):
-        grad_input = (grad_input[i] * 0.1 for i in range(len(grad_input)))
-        grad_output = (grad_output[i] * 0.1 for i in range(len(grad_output)))
+    def _set_lr(module, grad_input, grad_output): #type: ignore
+        grad_input = (grad_input[i] * 0.1 for i in range(len(grad_input))) #type: ignore
+        grad_output = (grad_output[i] * 0.1 for i in range(len(grad_output))) #type: ignore
 
-    def forward(self, x):
-        offset = self.p_conv(x)
+    def _get_p_n(self, N : int , dtype : str):
+        p_n_x, p_n_y = torch.meshgrid(
+            torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1),
+            torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1))
+        p_n = torch.cat([torch.flatten(p_n_x), torch.flatten(p_n_y)], 0)
+        p_n = p_n.view(1, 2*N, 1, 1).type(dtype)
+
+        return p_n
+
+    def _get_p_0(self, h : int , w : int, N : int, dtype : str):
+        p_0_x, p_0_y = torch.meshgrid(
+            torch.arange(1, h*self.stride+1, self.stride),
+            torch.arange(1, w*self.stride+1, self.stride))
+        p_0_x = torch.flatten(p_0_x).view(1, 1, h, w).repeat(1, N, 1, 1)
+        p_0_y = torch.flatten(p_0_y).view(1, 1, h, w).repeat(1, N, 1, 1)
+        p_0 = torch.cat([p_0_x, p_0_y], 1).type(dtype)
+
+        return p_0
+
+    def _get_p(self, offset : Tensor, dtype : str) -> Tensor:
+        N, h, w = offset.size(1)//2, offset.size(2), offset.size(3)
+
+        p_n = self._get_p_n(N, dtype).to(offset.device)
+        p_0 = self._get_p_0(h, w, N, dtype).to(offset.device)
+        p = p_0 + p_n + offset
+        return p
+
+    def _get_x_q(self, x : Tensor, q : Tensor, N : int) -> Tensor:
+        b, h, w, _ = q.size()
+        padded_w = x.size(3)
+        c = x.size(1)
+        x = x.contiguous().view(b, c, -1)
+        index = q[..., :N]*padded_w + q[..., N:]
+        index = index.contiguous().unsqueeze(dim=1).expand(-1, c, -1, -1, -1).contiguous().view(b, c, -1)
+        x_offset = x.gather(dim=-1, index=index).contiguous().view(b, c, h, w, N)
+        return x_offset
+
+    def forward(self, x : Tensor) -> Tensor:
+        offset : Tensor = self.p_conv(x)
         if self.modulation:
             m = torch.sigmoid(self.m_conv(x))
 
@@ -47,7 +85,7 @@ class DDConv(nn.Module):
         if self.padding:
             x = self.zero_padding(x)
 
-        p = self._get_p(offset, dtype).to(self.device)
+        p = self._get_p(offset, dtype).to(offset.device)
 
         p = p.contiguous().permute(0, 2, 3, 1)
         q_lt = p.detach().floor()
@@ -86,45 +124,10 @@ class DDConv(nn.Module):
 
         return out
 
-    def _get_p_n(self, N, dtype):
-        p_n_x, p_n_y = torch.meshgrid(
-            torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1),
-            torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1))
-        p_n = torch.cat([torch.flatten(p_n_x), torch.flatten(p_n_y)], 0)
-        p_n = p_n.view(1, 2*N, 1, 1).type(dtype)
-
-        return p_n
-
-    def _get_p_0(self, h, w, N, dtype):
-        p_0_x, p_0_y = torch.meshgrid(
-            torch.arange(1, h*self.stride+1, self.stride),
-            torch.arange(1, w*self.stride+1, self.stride))
-        p_0_x = torch.flatten(p_0_x).view(1, 1, h, w).repeat(1, N, 1, 1)
-        p_0_y = torch.flatten(p_0_y).view(1, 1, h, w).repeat(1, N, 1, 1)
-        p_0 = torch.cat([p_0_x, p_0_y], 1).type(dtype)
-
-        return p_0
-
-    def _get_p(self, offset, dtype):
-        N, h, w = offset.size(1)//2, offset.size(2), offset.size(3)
-
-        p_n = self._get_p_n(N, dtype).to(self.device)
-        p_0 = self._get_p_0(h, w, N, dtype).to(self.device)
-        p = p_0 + p_n + offset
-        return p
-
-    def _get_x_q(self, x, q, N):
-        b, h, w, _ = q.size()
-        padded_w = x.size(3)
-        c = x.size(1)
-        x = x.contiguous().view(b, c, -1)
-        index = q[..., :N]*padded_w + q[..., N:]
-        index = index.contiguous().unsqueeze(dim=1).expand(-1, c, -1, -1, -1).contiguous().view(b, c, -1)
-        x_offset = x.gather(dim=-1, index=index).contiguous().view(b, c, h, w, N)
-        return x_offset
+    
 
     @staticmethod
-    def _reshape_x_offset(x_offset, ks):
+    def _reshape_x_offset(x_offset : Tensor, ks : int):
         b, c, h, w, N = x_offset.size()
         x_offset = torch.cat([x_offset[..., s:s+ks].contiguous().view(b, c, h, w*ks) for s in range(0, N, ks)], dim=-1)
         x_offset = x_offset.contiguous().view(b, c, h*ks, w*ks)
@@ -132,13 +135,13 @@ class DDConv(nn.Module):
 
 class _routing(nn.Module):
 
-    def __init__(self, in_channels, num_experts, dropout_rate):
-        super(_routing, self).__init__()
+    def __init__(self, in_channels : int, num_experts : int, dropout_rate : float) -> None:
+        super(_routing, self).__init__() #type: ignore
 
         self.dropout = nn.Dropout(dropout_rate)
         self.fc = nn.Linear(in_channels, num_experts)
 
-    def forward(self, x):
+    def forward(self, x : Tensor) -> Tensor:
         x = torch.flatten(x)
         x = self.dropout(x)
         x = self.fc(x)
@@ -146,35 +149,36 @@ class _routing(nn.Module):
 
 
 class SConv2D(_ConvNd):
-    def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1,
-                 bias=True, padding_mode='zeros', num_experts=8, dropout_rate=0.2):
-        kernel_size = _pair(kernel_size)
-        stride = _pair(stride)
-        padding = _pair(padding)
-        dilation = _pair(dilation)
-        super(SConv2D, self).__init__(
-            in_channels, out_channels, kernel_size, stride, padding, dilation,
-            False, _pair(0), groups, bias, padding_mode)
+    def __init__(self, in_channels : int, out_channels : int, kernel_size : Union[int, Tuple[int, int]], stride : int =1, padding : int =0, dilation : int =1, groups : int =1,
+                 bias : bool | None  =True, padding_mode : str ='zeros', num_experts : int =8, dropout_rate :  float =0.2) -> None :
+        from typing import cast, Tuple
+
+        kernel_size_2: Tuple[int, int] = cast(Tuple[int, int], _pair(kernel_size))
+        stride_2: Tuple[int, int] = cast(Tuple[int, int], _pair(stride))
+        padding_2: Tuple[int, int] = cast(Tuple[int, int], _pair(padding))
+        dilation_2: Tuple[int, int] = cast(Tuple[int, int], _pair(dilation))
+        super(SConv2D, self).__init__( #type: ignore
+            in_channels, out_channels, kernel_size_2, stride_2, padding_2, dilation_2,
+            False, (0,0), groups, bias, padding_mode) 
 
         self._avg_pooling = functools.partial(F.adaptive_avg_pool2d, output_size=(1, 1))
         self._routing_fn = _routing(in_channels, num_experts, dropout_rate)
 
         self.weight = Parameter(torch.Tensor(
-            num_experts, out_channels, in_channels // groups, *kernel_size))
+            num_experts, out_channels, in_channels // groups, kernel_size_2[0], kernel_size_2[1]))
 
         self.reset_parameters()
 
-    def _conv_forward(self, input, weight):
+    def _conv_forward(self, input : Tensor, weight : Tensor) -> Tensor:
         if self.padding_mode != 'zeros':
             return F.conv2d(F.pad(input, self._padding_repeated_twice, mode=self.padding_mode),
                             weight, self.bias, self.stride,
-                            _pair(0), self.dilation, self.groups)
+                            (0,0), self.dilation, self.groups)
         return F.conv2d(input, weight, self.bias, self.stride,
                         self.padding, self.dilation, self.groups)
 
-    def forward(self, inputs):
-        b, _, _, _ = inputs.size()
-        res = []
+    def forward(self, inputs : Tensor) -> Tensor :
+        res : List[Tensor]= []
         for input in inputs:
             input = input.unsqueeze(0)
             pooled_inputs = self._avg_pooling(input)
