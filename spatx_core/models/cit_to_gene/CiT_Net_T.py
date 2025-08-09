@@ -1023,52 +1023,6 @@ class CIT(nn.Module):
         Swin4 = Swin
         return torch.cat((Cnn4, Swin4), dim=1)
 
-        Cnn = self.Up4d(Cnn)
-        Cnn = torch.cat((Cnn, Mid3), dim=1)
-        Cnn = self.Up_conv4d(Cnn)
-        Swin = self.Patch_Expand1(Swin)
-        Swin = torch.cat([Swin, Mid3], 1)
-        Swin = self.concat_linear1(Swin)  # 14,14
-        Cnn5 = Cnn
-        Swin5 = Swin
-        #return torch.cat((Cnn5, Swin5), dim=1)
-
-        Cnn = self.Up3d(Cnn)
-        Cnn = torch.cat((Cnn, Mid2), dim=1)
-        Cnn = self.Up_conv3d(Cnn)
-        Swin = self.layer5(Swin)
-        Swin = torch.cat([Swin, Mid2], 1)
-        Swin = self.concat_linear2(Swin)  # 28,28
-        Cnn6 = Cnn
-        Swin6 = Swin
-
-        Cnn7 = self.Up2d(Cnn)
-        Cnn7 = torch.cat((Cnn7, Mid1), dim=1)
-        Cnn7 = self.Up_conv2d(Cnn7)
-
-        Swin7 = self.layer6(Swin)  # 56,56
-        Swin7 = torch.cat([Swin7, Mid1], 1)  # 56,56
-        Swin7 = self.concat_linear3(Swin7)  # 56,56
-        Swin7 = self.layer7(Swin7)  # 56,56
-
-        CNN = self.up_x4(Cnn7)  # 224,224
-        Swin = self.norm_up(Swin7)  # B L C   1,96,56,56
-        SWIN = self.up_x4(Swin)  # 224,224
-
-        CNN_out = CNN
-        Trans_out = SWIN
-
-        CNN = self.BN(CNN)
-        SWIN = self.BN(SWIN)
-        CiT = torch.cat((CNN, SWIN), dim=1)
-        CiT = self.CiT_Conv(CiT)
-
-        CiT = torch.sigmoid(CiT)
-        CNN_out = torch.sigmoid(CNN_out)
-        Trans_out = torch.sigmoid(Trans_out)
-
-        return CiT, CNN_out, Trans_out
-
 
 
     def flops(self):
