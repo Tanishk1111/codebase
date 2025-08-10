@@ -4,5 +4,5 @@ class BaseAugmentation(ABC):
     name : str = "BaseAugmentation"
 
     @abstractmethod
-    def apply(self):
+    def apply(self, image):
         pass
