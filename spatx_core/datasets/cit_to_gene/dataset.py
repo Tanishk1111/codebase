@@ -77,7 +77,6 @@ class CITTrainingDataset(Dataset): #type: ignore
         # Load and transform image
         try:
             image = Image.open(datapoint.img_patch_path).convert('RGB')
-            for aug in datapoint.aug_seq:
             if datapoint.aug_seq:
                 for aug in datapoint.aug_seq:
                     image = aug.apply(image)
