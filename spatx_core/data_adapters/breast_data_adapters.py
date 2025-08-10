@@ -87,6 +87,8 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         if aug_seq_list:
             self.aug_seq_list = aug_seq_list
             self._prepare_augmented_dataframe()
+        else:
+            self.df["augmentation"] = [None] * len(self.df)
 
     def _prepare_augmented_dataframe(self) -> None:
         """Prepare the augmented DataFrame by applying specified augmentations."""

@@ -39,7 +39,6 @@ validation_adp = BreastTrainingDataAdapter(
         gene_ids= ["ABCC11"],
         # wsi_to_crops= wsi_to_crops,
         # crop_method= "evaluate"
-        aug_seq_list= aug_seq_list,
     )
 
 pred_adp = BreastPredictionDataAdapter(
@@ -83,5 +82,6 @@ def main3():
     # print("Prediction Data Length:", len(pred_adp))
 
 if __name__ == "__main__":    
-    main3()
-    # main1()
+    main1()
+    # main2()
+    # main3()
