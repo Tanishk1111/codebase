@@ -39,7 +39,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
 
     def __init__(self, image_dir: str, breast_csv: str, wsi_ids: list[str], gene_ids: list[str], 
                  wsi_to_crops: Optional[Dict[str, Set[Tuple[int, int, int, int]]]] = None,
-                 crop_method: Literal["train", "evaluate"] = "train", aug_seq_list: Optional[List[List[Type[BaseAugmentation]]]] = None) -> None:
+                 crop_method: Literal["train", "evaluate"] = "train", aug_seq_list: Optional[List[List[BaseAugmentation]]] = None) -> None:
         """
         Initialize the breast training data adapter.
         
@@ -95,7 +95,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         # Validation
         for aug_seq in self.aug_seq_list:
             for aug in aug_seq:
-                if not issubclass(aug, BaseAugmentation):
+                if not isinstance(aug, BaseAugmentation):
                     raise TypeError(f"Expected BaseAugmentation instance, got {type(aug)}")
 
         # Base dataframe: original rows with augmentation=None

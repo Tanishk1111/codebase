@@ -10,8 +10,8 @@ from spatx_core.data_adapters import (
 from spatx_core.augmentation.d8_augs import Rotate180
 
 aug_seq_list = [
-    [Rotate180, Rotate180],
-    [Rotate180]
+    [Rotate180(), Rotate180()],
+    [Rotate180()]
 ]
 
 logging.basicConfig(level=logging.INFO)
@@ -55,7 +55,7 @@ def main1():
         learning_rate= 1e-4,
         device= "cuda",
         results_dir= "/DATA1/purushottam/BTP/spatX/spatx_core/results",
-        batch_size= 16,
+        batch_size= 8,
         num_workers=4,
         logging_interval=10,
     )
