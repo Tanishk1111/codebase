@@ -4,54 +4,6 @@ from spatx_core.augmentation.augmentation import BaseAugmentation
 
 class _BaseD8Augmentation(BaseAugmentation):
     name  = "_BaseD8Augmentation"
-    def __init__(self, image):
-        super().__init__()
-        self.image = image
-
-class Identity(_BaseD8Augmentation):
-    name = "Identity"
-    def apply(self):
-        return self.image
-
-class Rotate90(_BaseD8Augmentation):
-    name = "Rotate90"
-    def apply(self):
-        return F.rotate(self.image, 90)
-
-class Rotate180(_BaseD8Augmentation):
-    name = "Rotate180"
-    def apply(self):
-        return F.rotate(self.image, 180)
-
-class Rotate270(_BaseD8Augmentation):
-    name = "Rotate270"
-    def apply(self):
-        return F.rotate(self.image, 270)
-
-class FlipHorizontal(_BaseD8Augmentation):
-    name = "FlipHorizontal"
-    def apply(self):
-        return F.hflip(self.image)
-
-class FlipVertical(_BaseD8Augmentation):
-    name = "FlipVertical"
-    def apply(self):
-        return F.vflip(self.image)
-
-class FlipDiagonal1(_BaseD8Augmentation):
-    name = "FlipDiagonal1"
-    def apply(self):
-        return F.hflip(F.rotate(self.image, 90))
-
-class FlipDiagonal2(_BaseD8Augmentation):
-    name = "FlipDiagonal2"
-    def apply(self):
-        return F.hflip(F.rotate(self.image, 270))
-
-class RandomD8(_BaseD8Augmentation):
-    name = "RandomD8"
-    def __init__(self):
-        super().__init__()
 
 class Identity(_BaseD8Augmentation):
     name = "Identity"
@@ -107,4 +59,4 @@ class RandomD8(_BaseD8Augmentation):
             lambda x: F.hflip(F.rotate(x, 270)),
         ]
         op = random.choice(ops)
-        return op(self.image)
+        return op(image)
