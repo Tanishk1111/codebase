@@ -100,7 +100,7 @@ class PredictionDataPoint:
     def __init__(self, x: Optional[int], y: Optional[int], img_patch_path: str, 
                  wsi_id: Optional[str] = None, 
                  barcode: Optional[str] = None,
-                 aug_seq : List[BaseAugmentation] | None = None) -> None:
+                 ) -> None:
         """
         Initialize a PredictionDataPoint instance.
         
@@ -116,7 +116,6 @@ class PredictionDataPoint:
         self.img_patch_path = img_patch_path
         self.wsi_id = wsi_id
         self.barcode = barcode
-        self.aug_seq = aug_seq
 
     def _validate_TrainingDataPoint(self, adapter_name: str) -> bool:
         """

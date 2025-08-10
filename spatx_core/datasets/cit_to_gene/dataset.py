@@ -155,8 +155,6 @@ class CITPredictionDataset(Dataset): #type: ignore
         # Load and transform image
         try:
             image = Image.open(datapoint.img_patch_path).convert('RGB')
-            for aug in datapoint.aug_seq:
-                image_tensor = aug.apply(image_tensor)
             image_tensor: Tensor = self.transform(image) #type:ignore
         except (IOError, OSError) as e:
             from ...constants.error_msg import ErrorMessage

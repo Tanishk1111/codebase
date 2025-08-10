@@ -6,7 +6,7 @@ prediction data (without gene expression values) from breast cancer tissue sampl
 """
 
 import os
-from typing import Literal, List, Optional, Dict, Set, Tuple
+from typing import Literal, List, Optional, Dict, Set, Tuple, Type
 
 import pandas as pd
 
@@ -39,7 +39,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
 
     def __init__(self, image_dir: str, breast_csv: str, wsi_ids: list[str], gene_ids: list[str], 
                  wsi_to_crops: Optional[Dict[str, Set[Tuple[int, int, int, int]]]] = None,
-                 crop_method: Literal["train", "evaluate"] = "train", aug_seq_list: Optional[List[List[BaseAugmentation]]] = None) -> None:
+                 crop_method: Literal["train", "evaluate"] = "train", aug_seq_list: Optional[List[List[Type[BaseAugmentation]]]] = None) -> None:
         """
         Initialize the breast training data adapter.
         
@@ -93,7 +93,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         # Validation
         for aug_seq in self.aug_seq_list:
             for aug in aug_seq:
-                if not isinstance(aug, BaseAugmentation):
+                if not issubclass(aug, BaseAugmentation):
                     raise TypeError(f"Expected BaseAugmentation instance, got {type(aug)}")
 
         # Base dataframe: original rows with augmentation=None
@@ -106,7 +106,9 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         # Add augmented copies
         for aug_seq in self.aug_seq_list:
             temp_df = base_df.copy(deep=True)
-            temp_df['augmentation'] = aug_seq  # store same object reference in all rows
+            # Create a list of the same augmentation sequence with length equal to DataFrame
+            aug_seq_list_repeated = [aug_seq] * len(temp_df)
+            temp_df['augmentation'] = aug_seq_list_repeated  # assign the repeated list to match DataFrame length
             df_list.append(temp_df)
 
         # Combine all into self.df
@@ -222,6 +224,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
             gene_expression=gene_expression,
             wsi_id=wsi_id,
             barcode=barcode,
+            aug_seq= row["augmentation"],
         )
 
     def __len__(self) -> int:
