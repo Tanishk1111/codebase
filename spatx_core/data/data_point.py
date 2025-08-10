@@ -7,10 +7,11 @@ and prediction data points for machine learning models.
 
 import warnings
 import os
-from typing import Dict, Optional
+from typing import Dict, Optional, List
 
 from ..constants.error_msg import ErrorMessage
 from ..constants.warning_msg import WarningMessages
+from ..augmentation.augmentation import BaseAugmentation
 
 class TrainingDataPoint:
     """
@@ -31,7 +32,8 @@ class TrainingDataPoint:
     def __init__(self, x: Optional[int], y: Optional[int], img_patch_path: str, 
                  gene_expression: Dict[str, float], 
                  wsi_id: Optional[str] = None, 
-                 barcode: Optional[str] = None) -> None:
+                 barcode: Optional[str] = None,
+                 aug_seq : List[BaseAugmentation] | None = None) -> None:
         """
         Initialize a DataPoint instance.
         
@@ -49,6 +51,7 @@ class TrainingDataPoint:
         self.gene_expression = gene_expression  # dict of gene id, float
         self.wsi_id = wsi_id
         self.barcode = barcode
+        self.aug_seq = aug_seq
 
     def _validate_TrainingDataPoint(self, adapter_name: str) -> bool:
         """
@@ -96,7 +99,8 @@ class PredictionDataPoint:
     
     def __init__(self, x: Optional[int], y: Optional[int], img_patch_path: str, 
                  wsi_id: Optional[str] = None, 
-                 barcode: Optional[str] = None) -> None:
+                 barcode: Optional[str] = None,
+                 ) -> None:
         """
         Initialize a PredictionDataPoint instance.
         

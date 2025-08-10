@@ -6,13 +6,14 @@ prediction data (without gene expression values) from breast cancer tissue sampl
 """
 
 import os
-from typing import Literal, List, Optional, Dict, Set, Tuple
+from typing import Literal, List, Optional, Dict, Set, Tuple, Type
 
 import pandas as pd
 
 from .base_data_adapter import BaseTrainingDataAdapter, BasePredictionDataAdapter
 from ..data.data_point import TrainingDataPoint, PredictionDataPoint
 from ..constants.error_msg import ErrorMessage
+from ..augmentation.augmentation import BaseAugmentation
 
 class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
     """
@@ -38,7 +39,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
 
     def __init__(self, image_dir: str, breast_csv: str, wsi_ids: list[str], gene_ids: list[str], 
                  wsi_to_crops: Optional[Dict[str, Set[Tuple[int, int, int, int]]]] = None,
-                 crop_method: Literal["train", "evaluate"] = "train") -> None:
+                 crop_method: Literal["train", "evaluate"] = "train", aug_seq_list: Optional[List[List[Type[BaseAugmentation]]]] = None) -> None:
         """
         Initialize the breast training data adapter.
         
@@ -83,7 +84,36 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         if wsi_to_crops:
             # Apply spatial cropping
             self._apply_spatial_cropping()
-            
+        if aug_seq_list:
+            self.aug_seq_list = aug_seq_list
+            self._prepare_augmented_dataframe()
+
+    def _prepare_augmented_dataframe(self) -> None:
+        """Prepare the augmented DataFrame by applying specified augmentations."""
+        # Validation
+        for aug_seq in self.aug_seq_list:
+            for aug in aug_seq:
+                if not issubclass(aug, BaseAugmentation):
+                    raise TypeError(f"Expected BaseAugmentation instance, got {type(aug)}")
+
+        # Base dataframe: original rows with augmentation=None
+        base_df = self.df.copy(deep=True)
+        base_df['augmentation'] = None
+
+        # List to store all variations
+        df_list = [base_df]
+
+        # Add augmented copies
+        for aug_seq in self.aug_seq_list:
+            temp_df = base_df.copy(deep=True)
+            # Create a list of the same augmentation sequence with length equal to DataFrame
+            aug_seq_list_repeated = [aug_seq] * len(temp_df)
+            temp_df['augmentation'] = aug_seq_list_repeated  # assign the repeated list to match DataFrame length
+            df_list.append(temp_df)
+
+        # Combine all into self.df
+        self.df = pd.concat(df_list, ignore_index=True)
+
     def _validate_image_dir(self, image_dir: str) -> None:
         """Validate that the image directory exists."""
         if not os.path.exists(image_dir):
@@ -194,6 +224,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
             gene_expression=gene_expression,
             wsi_id=wsi_id,
             barcode=barcode,
+            aug_seq= row["augmentation"],
         )
 
     def __len__(self) -> int:
