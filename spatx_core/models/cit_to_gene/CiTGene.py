@@ -1,11 +1,30 @@
+"""
+CiTGene model implementation for gene expression prediction from spatial transcriptomics images.
+
+This module provides the architecture for predicting gene expression from image patches
+using the CiT-Net backbone combined with a specialized gene prediction head.
+"""
+
 import torch
 import torch.nn as nn
+from torch import Tensor
+
+from spatx_core.models.cit_to_gene.cit import CIT
 
 class GeneTransformerHead(nn.Module):
     """
-    Cross‐attention head: each of `num_genes` learnable query vectors
-    attends over the H*W spatial tokens of the fused backbone output.
+    Cross-attention head for gene expression prediction.
+    
+    Each of `num_genes` learnable query vectors attends over the H*W spatial tokens
+    of the fused backbone output to predict gene expression levels.
+    
+    Attributes:
+        mem_proj (nn.Linear): Projection layer for spatial tokens
+        query_embed (nn.Parameter): Learnable gene query embeddings
+        decoder (nn.TransformerDecoder): Transformer decoder for cross-attention
+        to_logits (nn.Linear): Final projection to scalar predictions
     """
+    
     def __init__(
         self,
         feat_dim: int,
@@ -13,8 +32,18 @@ class GeneTransformerHead(nn.Module):
         d_model: int = 256,
         nhead: int = 8,
         num_layers: int = 2,
-    ):
-        super().__init__()
+    ) -> None:
+        """
+        Initialize the Gene Transformer Head.
+        
+        Args:
+            feat_dim: Dimension of the input features
+            num_genes: Number of genes to predict
+            d_model: Dimension of the transformer model
+            nhead: Number of attention heads
+            num_layers: Number of transformer decoder layers
+        """
+        super().__init__() #type: ignore
         # project each spatial token from feat_dim → d_model
         self.mem_proj = nn.Linear(feat_dim, d_model)
         # learnable gene‐queries: (num_genes, d_model)
@@ -31,10 +60,15 @@ class GeneTransformerHead(nn.Module):
         # final per‐gene scalar projection
         self.to_logits = nn.Linear(d_model, 1)
 
-    def forward(self, bottleneck: torch.Tensor) -> torch.Tensor:
+    def forward(self, bottleneck: Tensor) -> Tensor:
         """
-        bottleneck: [B, feat_dim, H, W]  (H=W=7 here)
-        returns:    [B, num_genes]
+        Process features through the gene transformer head.
+        
+        Args:
+            bottleneck: Input feature map [batch_size, feat_dim, height, width]
+            
+        Returns:
+            Gene expression predictions [batch_size, num_genes]
         """
         B, feat_dim, H, W = bottleneck.shape
         # 1) flatten spatial → (B, feat_dim, S) where S = H*W
@@ -56,23 +90,39 @@ class GeneTransformerHead(nn.Module):
         # 6) project each gene‐query to a scalar
         return self.to_logits(out).squeeze(-1)                  # [B, num_genes]
 
+
 class CITGenePredictor(nn.Module):
     """
-    Wraps the existing CiT-Net-Tiny backbone for spot-level gene expression regression.
-    Takes a 224×224 RGB patch and predicts a vector of length num_genes.
+    CIT-based model for gene expression prediction.
+    
+    Wraps a CiT-Net backbone for patch-level gene expression regression,
+    taking a 224×224 RGB patch and predicting a vector of gene expression values.
+    
+    Attributes:
+        cit (nn.Module): CiT-Net backbone model
+        reg_head (nn.Sequential): Optional regression head
+        flatten (nn.Flatten): Flattening layer
+        head (GeneTransformerHead): Gene transformer prediction head
     """
-    def __init__(self, cit_model: nn.Module, num_genes: int):
-        super().__init__()
+    
+    def __init__(self, cit_model: CIT, num_genes: int) -> None:
+        """
+        Initialize the CIT Gene Predictor.
+        
+        Args:
+            cit_model: Pretrained CiT-Net model to use as backbone
+            num_genes: Number of genes to predict
+        """
+        super().__init__() #type: ignore
         self.cit = cit_model
         
-        # freeze segmentation head if present
-        # define a new regression head: fuse Cnn4 & Swin4 features
+        # Define a new regression head: fuse Cnn4 & Swin4 features
         # embed_dim=96 => stage4 channels = embed_dim * 8 = 768 each
         fused_ch = self.cit.embed_dim * 8 * 2  # Cnn4 + Swin4
         self.reg_head = nn.Sequential(
              nn.AdaptiveAvgPool2d((1,1)),    # [B, fused_ch, 1,1]
-             nn.Flatten()    ,               # [B, fused_ch]
-            nn.Linear(fused_ch, num_genes)   # [B, num_genes]
+             nn.Flatten(),                   # [B, fused_ch]
+             nn.Linear(fused_ch, num_genes)   # [B, num_genes]
          )
         self.flatten = nn.Flatten()
         self.head = GeneTransformerHead(
@@ -83,16 +133,20 @@ class CITGenePredictor(nn.Module):
             num_layers=2,
         )
        
-
-    def forward(self, x):
-        # forward through CiT-Net up to bottleneck
-        # we need to extract Cnn4 and Swin4
-        # repurpose the beginning of CIT.forward
-        # assume CIT.forward returns (CiT_mask, CNN_out, Trans_out) by default
-        # so we’ll instead call internal layers manually
-        # Here we duplicate CIT.forward logic up to Cnn4/Swin4
-
-        # initial patch & split
+    def forward(self, x: Tensor) -> Tensor:
+        """
+        Forward pass through the CIT Gene Predictor.
+        
+        Args:
+            x: Input image tensor [batch_size, 3, 224, 224]
+            
+        Returns:
+            Gene expression predictions [batch_size, num_genes]
+        """
+        # Forward through CiT-Net up to bottleneck
+        # Extract Cnn4 and Swin4 features
+        
+        # Initial patch & split
         x0 = self.cit.patch(x)
         Cnn = self.cit.Conv1e(x0)
         Swin = self.cit.Conv1s(x0)
@@ -108,15 +162,8 @@ class CITGenePredictor(nn.Module):
         Swin4 = self.cit.layer4(Swin4)
         Swin4 = self.cit.norm(Swin4)
 
-        # fuse bottle-neck features
+        # Fuse bottle-neck features
         bottleneck = torch.cat((Cnn4, Swin4), dim=1)  # [B, fused_ch, 7,7]
-        # gene expression regression
+        # Gene expression regression
         expr = self.head(bottleneck)  # [B, num_genes]
         return expr
-    #expr
-
-# Example instantiation:
-# base_cit = CIT(img_size=224, in_chans=3, embed_dim=96, ...)  # your trained backbone
-# model = CITGenePredictor(base_cit, num_genes=1000)
-# x = torch.randn(4,3,224,224)\# batch of 4 patches
-# preds = model(x)  # [4,1000] gene expression predictions

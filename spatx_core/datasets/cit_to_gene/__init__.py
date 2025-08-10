@@ -1,6 +1,6 @@
-from .dataset import CITDataset, CITPredictionDataset
+from .dataset import CITTrainingDataset, CITPredictionDataset
 
 __all__ = [
-    'CITDataset',
+    'CITTrainingDataset',
     'CITPredictionDataset'
 ]

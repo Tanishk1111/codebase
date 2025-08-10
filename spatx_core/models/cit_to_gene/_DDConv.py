@@ -1,7 +1,7 @@
 """
 Dynamic Deformable Convolution
 """
-from typing import Union, Tuple, cast, List
+from typing import Union, Tuple, cast, List, Optional
 
 import torch
 from torch import nn, Tensor
@@ -12,9 +12,9 @@ from torch.nn.modules.utils import _pair  #type: ignore
 from torch.nn.parameter import Parameter
 
 
-class DDConv(nn.Module):
-    def __init__(self, inc : int , outc : int ,kernel_size : int =3, padding : int =1, stride : int =1, bias : bool | None =None, modulation : bool =False) -> None:
-        super(DDConv, self).__init__() #type: ignore
+class _DDConv(nn.Module):
+    def __init__(self, inc : int , outc : int ,bias : bool,kernel_size : int =3, padding : int =1, stride : int =1 , modulation : bool =False) -> None:
+        super(_DDConv, self).__init__() #type: ignore
         self.kernel_size = kernel_size
         self.padding = padding
         self.stride = stride
@@ -41,7 +41,9 @@ class DDConv(nn.Module):
     def _get_p_n(self, N : int , dtype : str):
         p_n_x, p_n_y = torch.meshgrid(
             torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1),
-            torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1))
+            torch.arange(-(self.kernel_size-1)//2, (self.kernel_size-1)//2+1),
+            indexing = "ij"
+        )
         p_n = torch.cat([torch.flatten(p_n_x), torch.flatten(p_n_y)], 0)
         p_n = p_n.view(1, 2*N, 1, 1).type(dtype)
 
@@ -50,7 +52,9 @@ class DDConv(nn.Module):
     def _get_p_0(self, h : int , w : int, N : int, dtype : str):
         p_0_x, p_0_y = torch.meshgrid(
             torch.arange(1, h*self.stride+1, self.stride),
-            torch.arange(1, w*self.stride+1, self.stride))
+            torch.arange(1, w*self.stride+1, self.stride),
+            indexing = "ij"
+            )
         p_0_x = torch.flatten(p_0_x).view(1, 1, h, w).repeat(1, N, 1, 1)
         p_0_y = torch.flatten(p_0_y).view(1, 1, h, w).repeat(1, N, 1, 1)
         p_0 = torch.cat([p_0_x, p_0_y], 1).type(dtype)
@@ -77,8 +81,10 @@ class DDConv(nn.Module):
 
     def forward(self, x : Tensor) -> Tensor:
         offset : Tensor = self.p_conv(x)
-        if self.modulation:
+        if self.modulation and self.m_conv is not None:
             m = torch.sigmoid(self.m_conv(x))
+        else:
+            m = None
 
         dtype = offset.data.type()
         ks = self.kernel_size
@@ -100,10 +106,10 @@ class DDConv(nn.Module):
 
         p = torch.cat([torch.clamp(p[..., :N], 0, x.size(2)-1), torch.clamp(p[..., N:], 0, x.size(3)-1)], dim=-1)
 
-        g_lt = (1 + (q_lt[..., :N].type_as(p) - p[..., :N])) * (1 + (q_lt[..., N:].type_as(p) - p[..., N:]))
-        g_rb = (1 - (q_rb[..., :N].type_as(p) - p[..., :N])) * (1 - (q_rb[..., N:].type_as(p) - p[..., N:]))
-        g_lb = (1 + (q_lb[..., :N].type_as(p) - p[..., :N])) * (1 - (q_lb[..., N:].type_as(p) - p[..., N:]))
-        g_rt = (1 - (q_rt[..., :N].type_as(p) - p[..., :N])) * (1 + (q_rt[..., N:].type_as(p) - p[..., N:]))
+        g_lt  = (torch.ones_like(q_lt[..., :N].type_as(p)) + (q_lt[..., :N].type_as(p) - p[..., :N])) * (torch.ones_like(q_lt[..., N:].type_as(p)) + (q_lt[..., N:].type_as(p) - p[..., N:]))
+        g_rb  = (torch.ones_like(q_rb[..., :N].type_as(p)) - (q_rb[..., :N].type_as(p) - p[..., :N])) * (torch.ones_like(q_rb[..., N:].type_as(p)) - (q_rb[..., N:].type_as(p) - p[..., N:]))
+        g_lb  = (torch.ones_like(q_lb[..., :N].type_as(p)) + (q_lb[..., :N].type_as(p) - p[..., :N])) * (torch.ones_like(q_lb[..., N:].type_as(p)) - (q_lb[..., N:].type_as(p) - p[..., N:]))
+        g_rt  = (torch.ones_like(q_rt[..., :N].type_as(p)) - (q_rt[..., :N].type_as(p) - p[..., :N])) * (torch.ones_like(q_rt[..., N:].type_as(p)) + (q_rt[..., N:].type_as(p) - p[..., N:]))
 
         x_q_lt = self._get_x_q(x, q_lt, N)
         x_q_rb = self._get_x_q(x, q_rb, N)
@@ -115,7 +121,7 @@ class DDConv(nn.Module):
                    g_lb.unsqueeze(dim=1) * x_q_lb + \
                    g_rt.unsqueeze(dim=1) * x_q_rt
 
-        if self.modulation:
+        if self.modulation and self.m_conv is not None and m is not None:
             m = m.contiguous().permute(0, 2, 3, 1)
             m = m.unsqueeze(dim=1)
             m = torch.cat([m for _ in range(x_offset.size(1))], dim=1)
@@ -152,8 +158,8 @@ class _routing(nn.Module):
 
 class SConv2D(_ConvNd):
     def __init__(self, in_channels : int, out_channels : int, kernel_size : Union[int, Tuple[int, int]], stride : int =1, padding : int =0, dilation : int =1, groups : int =1,
-                 bias : bool | None  =True, padding_mode : str ='zeros', num_experts : int =8, dropout_rate :  float =0.2) -> None :
-        from typing import cast, Tuple
+                 bias : bool =True, num_experts : int =8, dropout_rate :  float =0.2) -> None :
+
 
         kernel_size_2: Tuple[int, int] = cast(Tuple[int, int], _pair(kernel_size))
         stride_2: Tuple[int, int] = cast(Tuple[int, int], _pair(stride))
@@ -161,7 +167,7 @@ class SConv2D(_ConvNd):
         dilation_2: Tuple[int, int] = cast(Tuple[int, int], _pair(dilation))
         super(SConv2D, self).__init__( #type: ignore
             in_channels, out_channels, kernel_size_2, stride_2, padding_2, dilation_2,
-            False, (0,0), groups, bias, padding_mode) 
+            False, (0,0), groups, bias, padding_mode = 'zeros') 
 
         self._avg_pooling = functools.partial(F.adaptive_avg_pool2d, output_size=(1, 1))
         self._routing_fn = _routing(in_channels, num_experts, dropout_rate)
@@ -171,11 +177,7 @@ class SConv2D(_ConvNd):
 
         self.reset_parameters()
 
-    def _conv_forward(self, input : Tensor, weight : Tensor) -> Tensor:
-        if self.padding_mode != 'zeros':
-            return F.conv2d(F.pad(input, self._padding_repeated_twice, mode=self.padding_mode),
-                            weight, self.bias, self.stride,
-                            (0,0), self.dilation, self.groups)
+    def _conv_forward(self, input : Tensor, weight : Tensor, bias: Optional[Tensor] = None) -> Tensor:
         return F.conv2d(input, weight, self.bias, self.stride,
                         self.padding, self.dilation, self.groups)
 

@@ -1,23 +1,41 @@
+"""
+Module providing PyTorch Dataset implementations for CIT-to-gene prediction models.
+
+This module contains dataset classes that transform raw data into the format
+required by CIT-to-gene models, handling both training data (with gene expression values)
+and prediction data (without gene expression values).
+"""
+
 import os
+from typing import Tuple
+
 import torch
 from torch import Tensor
 from torch.utils.data import Dataset
-from torchvision import transforms #type: ignore
+from torchvision import transforms  # type: ignore
 from PIL import Image
 
-from ...data import Data, PredictionData
+from ...data.data import TrainingData, PredictionData
 
-class CITDataset(Dataset):
-    '''
-    This class is for providing data to the CitToGene model.
+class CITTrainingDataset(Dataset): #type: ignore
+    """
+    PyTorch Dataset for training CIT-to-gene models.
     
-    Returns:
-        tuple: (image_tensor, expression_tensor, sample_id)
-            - image_tensor: torch.Tensor of shape [3, 224, 224], normalized with ImageNet stats
-            - expression_tensor: torch.Tensor of shape [num_genes], containing gene expression values
-            - sample_id: str, unique identifier for the sample
-    '''
-    def __init__(self, data: Data):
+    This class transforms raw data into the format required by the CitToGene model,
+    including image preprocessing and gene expression tensor creation.
+    
+    Attributes:
+        data (Data): The underlying data object providing access to data points.
+        transform (transforms.Compose): Image transformation pipeline.
+    """
+
+    def __init__(self, data: TrainingData) -> None:
+        """
+        Initialize the CIT dataset.
+        
+        Args:
+            data: Data object providing access to training data points.
+        """
         self.data = data
         # Define standard image transformations for CIT model
         self.transform = transforms.Compose([
@@ -29,25 +47,41 @@ class CITDataset(Dataset):
             )
         ])
 
-    def __len__(self):
+    def __len__(self) -> int:
+        """
+        Get the number of samples in the dataset.
+        
+        Returns:
+            Number of samples in the dataset.
+        """
         return len(self.data)
     
-    def __getitem__(self, idx : int):
+    def __getitem__(self, idx: int) -> Tuple[Tensor, Tensor, str]:
         """
         Get a single sample from the dataset.
         
         Args:
-            idx (int): Index of the sample to fetch
+            idx: Index of the sample to fetch.
             
         Returns:
-            tuple: (image_tensor, expression_tensor, sample_id)
+            A tuple containing:
+                - image_tensor: Tensor of shape [3, 224, 224], normalized with ImageNet stats.
+                - expression_tensor: Tensor of shape [num_genes], containing gene expression values.
+                - sample_id: Unique identifier for the sample.
+        Raises:
+            IOError: If the image file cannot be loaded.
         """
         # Get data point from the Data class
         datapoint = self.data[idx]
         
         # Load and transform image
-        image = Image.open(datapoint.img_patch_path).convert('RGB')
-        image_tensor : Tensor = self.transform(image)
+        try:
+            image = Image.open(datapoint.img_patch_path).convert('RGB')
+            image_tensor: Tensor = self.transform(image) # type: ignore
+        except (IOError, OSError) as e:
+            from ...constants.error_msg import ErrorMessage
+            raise IOError(ErrorMessage._failed_to_load_image(datapoint.img_patch_path)) from e
+        image_tensor: Tensor = self.transform(image) #type: ignore
         
         # Convert gene expression dictionary to tensor
         # Ensure consistent gene ordering by sorting keys
@@ -60,16 +94,25 @@ class CITDataset(Dataset):
         return image_tensor, expression_tensor, sample_id
 
 
-class CITPredictionDataset(Dataset):
-    '''
-    This class is for providing prediction data to the CitToGene model.
+class CITPredictionDataset(Dataset): #type: ignore
+    """
+    PyTorch Dataset for CIT-to-gene prediction.
     
-    Returns:
-        tuple: (image_tensor, sample_info)
-            - image_tensor: torch.Tensor of shape [3, 224, 224], normalized with ImageNet stats
-            - sample_info: dict containing {'image_name': str, 'x': int, 'y': int, 'barcode': str, 'wsi_id': str}
-    '''
-    def __init__(self, prediction_data: PredictionData):
+    This class transforms raw data into the format required for prediction
+    with the CitToGene model, focusing on image preprocessing.
+    
+    Attributes:
+        prediction_data (PredictionData): The underlying data object providing access to prediction data points.
+        transform (transforms.Compose): Image transformation pipeline.
+    """
+    
+    def __init__(self, prediction_data: PredictionData) -> None:
+        """
+        Initialize the CIT prediction dataset.
+        
+        Args:
+            prediction_data: PredictionData object providing access to prediction data points.
+        """
         self.prediction_data = prediction_data
         # Define standard image transformations for CIT model
         self.transform = transforms.Compose([
@@ -81,36 +124,42 @@ class CITPredictionDataset(Dataset):
             )
         ])
 
-    def __len__(self):
-        return len(self.prediction_data)
-    
-    def __getitem__(self, idx: int):
+    def __len__(self) -> int:
         """
-        Get a single sample from the dataset.
+        Get the number of samples in the prediction dataset.
+        
+        Returns:
+            Number of samples in the prediction dataset.
+        """
+        return len(self.prediction_data)
+
+    def __getitem__(self, idx: int) -> Tuple[Tensor, str, int | None, int | None, str | None, str | None]:
+        """
+        Get a single sample from the prediction dataset.
         
         Args:
-            idx (int): Index of the sample to fetch
+            idx: Index of the sample to fetch.
             
         Returns:
-            tuple: (image_tensor, sample_info)
+            A tuple containing:
+                - image_tensor: Tensor of shape [3, 224, 224], normalized with ImageNet stats.
+                - sample_info: Dictionary containing metadata about the sample.
+                  Keys: 'image_name', 'x', 'y', 'barcode', 'wsi_id'.
+        Raises:
+            IOError: If the image file cannot be loaded.
         """
         # Get data point from the PredictionData class
         datapoint = self.prediction_data[idx]
         
         # Load and transform image
-        image = Image.open(datapoint.img_patch_path).convert('RGB')
-        image_tensor = self.transform(image)
+        try:
+            image = Image.open(datapoint.img_patch_path).convert('RGB')
+            image_tensor: Tensor = self.transform(image) #type:ignore
+        except (IOError, OSError) as e:
+            from ...constants.error_msg import ErrorMessage
+            raise IOError(ErrorMessage._failed_to_load_image(datapoint.img_patch_path)) from e
         
         # Extract image name from path
         image_name = os.path.basename(datapoint.img_patch_path)
-        
-        # Create sample info dictionary
-        sample_info = {
-            'image_name': image_name,
-            'x': datapoint.x,
-            'y': datapoint.y,
-            'barcode': datapoint.barcode,
-            'wsi_id': datapoint.wsi_id
-        }
-        
-        return image_tensor, sample_info
+
+        return image_tensor, image_name, datapoint.x, datapoint.y, datapoint.barcode, datapoint.wsi_id

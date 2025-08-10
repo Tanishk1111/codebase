@@ -7,10 +7,12 @@ import numpy as np
 from torch.utils.data import DataLoader
 from scipy.stats import pearsonr
 
-from ...data import Data
-from ...data_adapters import BreastDataAdapter
-from ...datasets.cit_to_gene import CITDataset
-from ...models.cit_to_gene import CIT, CITGenePredictor, CombinedLoss
+from ...data.data import TrainingData
+from ...data_adapters import BreastTrainingDataAdapter
+from ...datasets.cit_to_gene.dataset import CITTrainingDataset
+from ...models.cit_to_gene.cit import CIT
+from ...models.cit_to_gene.CiTGene import CITGenePredictor
+from ...models.cit_to_gene._loss import CombinedLoss
 
 logger = logging.getLogger(__name__)
 
@@ -77,9 +79,11 @@ class Results:
             
             # Pearson correlation per gene
             try:
-                pc, _ = pearsonr(preds[:, g], targets[:, g])
+                result = pearsonr(preds[:, g].tolist(), targets[:, g].tolist())
+                pc = result.correlation  # This is the correlation coefficient
                 per_gene_pearson.append(float(pc) if not np.isnan(pc) else 0.0)
-            except:
+            except Exception as e:
+                logger.debug(f"Failed to calculate Pearson correlation: {e}")
                 per_gene_pearson.append(0.0)
         
         # Update metrics
@@ -176,15 +180,15 @@ class Results:
     
 class SimpleCITTrainer:
     def __init__(self, 
-                 train_adapter : BreastDataAdapter,
-                 validation_adapter : BreastDataAdapter,
+                 train_adapter : BreastTrainingDataAdapter,
+                 validation_adapter : BreastTrainingDataAdapter,
                  num_epochs: int = 100, 
                  learning_rate: float = 0.001, 
                  device: str  = 'cuda',
-                 results_path: str | None = None,
+                 results_dir: str | None = None,
                  batch_size = 8,
                  num_workers = 4,
-                 log_interval: int = 1,
+                 logging_interval: int = 1,
                  ):
         if len(train_adapter) == 0 or len(validation_adapter) == 0:
             raise ValueError("Empty dataset detected")
@@ -199,28 +203,28 @@ class SimpleCITTrainer:
         self.learning_rate = learning_rate
         self.batch_size = batch_size
         self.num_workers = num_workers
-        self.log_interval = log_interval
+        self.logging_interval = logging_interval
         if device not in ['cpu', 'cuda', None]:
             raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
         if device == 'cuda' and (not torch.cuda.is_available()):
             raise ValueError("Cuda is not available, please don't use")
         self.device = device
-        self.results = Results(save_path=results_path)
-        if results_path:
-            os.makedirs(results_path, exist_ok=True)
-        if results_path and not os.access(os.path.dirname(results_path), os.W_OK):
-            raise ValueError(f"Results path {results_path} is not writable")
-        self.train_data = Data(train_adapter)
-        self.validation_data = Data(validation_adapter)
+        self.results = Results(save_path=results_dir)
+        if results_dir:
+            os.makedirs(results_dir, exist_ok=True)
+        if results_dir and not os.access(os.path.dirname(results_dir), os.W_OK):
+            raise ValueError(f"Results path {results_dir} is not writable")
+        self.train_data = TrainingData(train_adapter)
+        self.validation_data = TrainingData(validation_adapter)
         self.gene_ids = train_adapter.gene_ids
         self.num_genes = len(self.gene_ids)
 
     def train(self):
         # Initialize datasets and dataloaders
-        train_dataset = CITDataset(self.train_data)
+        train_dataset = CITTrainingDataset(self.train_data)
         train_dataloader = DataLoader(dataset=train_dataset, batch_size=self.batch_size, 
                                     shuffle=True, num_workers=self.num_workers)
-        validation_dataset = CITDataset(self.validation_data)
+        validation_dataset = CITTrainingDataset(self.validation_data)
         validation_dataloader = DataLoader(dataset=validation_dataset, batch_size=self.batch_size, 
                                          shuffle=False, num_workers=self.num_workers)
         
@@ -235,7 +239,7 @@ class SimpleCITTrainer:
         logger.info(f"Learning rate: {self.learning_rate}")
         logger.info(f"Device: {self.device}")
         logger.info(f"Number of genes: {self.num_genes}")
-        logger.info(f"Log interval: {self.log_interval} batch(es)")
+        logger.info(f"Log interval: {self.logging_interval} batch(es)")
         if self.results.save_path:
             logger.info(f"Results will be saved to: {self.results.save_path}")
         else:
@@ -287,7 +291,7 @@ class SimpleCITTrainer:
                 train_loss += loss.item()
                 
                 # Log batch progress
-                if (batch_idx + 1) % self.log_interval == 0:
+                if (batch_idx + 1) % self.logging_interval == 0:
                     progress = (batch_idx + 1) / len(train_dataloader) * 100
                     logger.info(f"Epoch {epoch + 1}: Batch {batch_idx + 1}/{len(train_dataloader)} processed ({progress:.1f}%) - Loss: {loss.item():.6f}")
             

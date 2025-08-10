@@ -15,13 +15,13 @@ SpatX Core provides a flexible architecture for building spatial transcriptomics
    - `DataPoint`: Container for single spatial transcriptomics observation
 
 2. **Data Adapters** (`core/data_adapters/`)
-   - `BaseDataAdapter`: Abstract interface for data source implementations
-   - `BreastDataAdapter`: Implementation for breast cancer spatial data
+   - `BaseTrainingDataAdapter`: Abstract interface for data source implementations
+   - `BreastTrainingDataAdapter`: Implementation for breast cancer spatial data
    - Custom adapters can be created for new data sources
 
 3. **Datasets** (`core/datasets/`)
    - Model-specific dataset implementations
-   - `CITDataset`: Dataset for CIT-to-Gene prediction model
+   - `CITTrainingDataset`: Dataset for CIT-to-Gene prediction model
    - Handles data transformations and tensor conversions
 
 4. **Models** (`core/models/`)
@@ -48,15 +48,15 @@ pip install -e .
 ## Quick Start
 
 ```python
-from spatx_core.data_adapters import BreastDataAdapter
+from spatx_core.data_adapters import BreastTrainingDataAdapter
 from spatx_core.trainers import SimpleCITTrainer
 
 # Create data adapters
-train_adapter = BreastDataAdapter(
+train_adapter = BreastTrainingDataAdapter(
     image_dir="path/to/images",
     breast_csv="path/to/train.csv"
 )
-val_adapter = BreastDataAdapter(
+val_adapter = BreastTrainingDataAdapter(
     image_dir="path/to/images",
     breast_csv="path/to/val.csv"
 )
@@ -80,9 +80,9 @@ model = trainer.train()
 
 1. Create a new adapter in `core/data_adapters/`:
 ```python
-from spatx_core.data_adapters import BaseDataAdapter
+from spatx_core.data_adapters import BaseTrainingDataAdapter
 
-class NewDataAdapter(BaseDataAdapter):
+class NewDataAdapter(BaseTrainingDataAdapter):
     def __init__(self, ...):
         # Initialize your data source
         pass

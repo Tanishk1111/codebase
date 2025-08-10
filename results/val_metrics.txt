@@ -1,0 +1,24 @@
+Best Overall Metrics:
+==================================================
+Best Mean Loss: 0.954839 (Epoch 0)
+Best Mean Pearson: 0.761535 (Epoch 0)
+
+Best Per-Gene Metrics:
+----------------------------------------
+Gene 0:
+  Best Loss: 1.913562 (Epoch 0)
+  Best Pearson: 0.761535 (Epoch 0)
+
+Per-Epoch Metrics:
+==================================================
+
+Epoch 0:
+Mean Loss: 0.954839
+Mean Pearson: 0.761535
+Loss Variance: 0.000000
+Pearson Variance: 0.000000
+
+Per-gene metrics:
+Gene 0: Loss=1.913562, Pearson=0.761535
+
+----------------------------------------

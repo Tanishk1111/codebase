@@ -10,14 +10,14 @@ flowchart TD
     end
 
     subgraph Data Adapters
-        BA[BreastDataAdapter]
+        BA[BreastTrainingDataAdapter]
         BA --> |get_items()| Data1[Data Class<br>train_data]
         BA --> |get_items()| Data2[Data Class<br>validation_data]
     end
 
     subgraph Dataset Processing
-        Data1 --> |__getitem__| DS1[CITDataset<br>train_dataset]
-        Data2 --> |__getitem__| DS2[CITDataset<br>validation_dataset]
+        Data1 --> |__getitem__| DS1[CITTrainingDataset<br>train_dataset]
+        Data2 --> |__getitem__| DS2[CITTrainingDataset<br>validation_dataset]
         DS1 --> |DataLoader| DL1[train_dataloader<br>batch_size=8<br>shuffle=True]
         DS2 --> |DataLoader| DL2[validation_dataloader<br>batch_size=8<br>shuffle=False]
     end
@@ -29,8 +29,8 @@ flowchart TD
     subgraph Data Flow
         Train_Adp[Train Adapter<br>TENX99,TENX95,<br>NCBI783,NCBI784] --> |get_items| TrainD[Train Data]
         Val_Adp[Validation Adapter<br>NCBI785] --> |get_items| ValD[Validation Data]
-        TrainD --> |CITDataset| DL1[Train DataLoader<br>batch_size=8<br>shuffle=True]
-        ValD --> |CITDataset| DL2[Val DataLoader<br>batch_size=8<br>shuffle=False]
+        TrainD --> |CITTrainingDataset| DL1[Train DataLoader<br>batch_size=8<br>shuffle=True]
+        ValD --> |CITTrainingDataset| DL2[Val DataLoader<br>batch_size=8<br>shuffle=False]
     end
 
     subgraph Model Components
@@ -80,12 +80,12 @@ flowchart TD
 ## Key Data Flow Steps:
 
 1. **Data Ingestion**:
-   - Images (*.png) → BreastDataAdapter
-   - Gene expressions (CSV) → BreastDataAdapter
+   - Images (*.png) → BreastTrainingDataAdapter
+   - Gene expressions (CSV) → BreastTrainingDataAdapter
    - WSI IDs for train/val split → Separate adapters
 
 2. **Data Processing**:
-   - BreastDataAdapter → Data class → CITDataset → DataLoader
+   - BreastTrainingDataAdapter → Data class → CITTrainingDataset → DataLoader
    - Outputs batches of (images, expressions, metadata)
 
 3. **Model Flow**:
@@ -110,9 +110,9 @@ flowchart TD
    - All saved in experiment-specific directory
 
 ## Key Variables:
-- `train_adp`, `validation_adp`: BreastDataAdapter instances
+- `train_adp`, `validation_adp`: BreastTrainingDataAdapter instances
 - `train_data`, `validation_data`: Data class instances
-- `train_dataset`, `validation_dataset`: CITDataset instances
+- `train_dataset`, `validation_dataset`: CITTrainingDataset instances
 - `model`: CITGenePredictor instance
 - `optimizer`: Adam optimizer
 - `criterion`: CombinedLoss instance

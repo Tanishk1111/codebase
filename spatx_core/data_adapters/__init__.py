@@ -4,9 +4,12 @@ A Data Adapter class should be created when, a new data source is to be incorpor
 
 While doing training of the model, simply use this classes to tell where is the data located to the model, and give this as input to the Trainer Classes
 '''
-from .breast_csv import BreastDataAdapter, BreastPredictionDataAdapter
+from .breast_data_adapters import BreastTrainingDataAdapter, BreastPredictionDataAdapter
+from .base_data_adapter import BaseTrainingDataAdapter, BasePredictionDataAdapter
 
 __all__ = [
-    'BreastDataAdapter',
+    'BreastTrainingDataAdapter',
     'BreastPredictionDataAdapter',
+    'BaseTrainingDataAdapter',
+    'BasePredictionDataAdapter'
 ]

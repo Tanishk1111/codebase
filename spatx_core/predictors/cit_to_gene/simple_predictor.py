@@ -2,24 +2,33 @@ import os
 import logging
 import importlib.util
 import csv
+from typing import List
 
 import torch
-import numpy as np
 from torch.utils.data import DataLoader
 
-from ...data import PredictionData
+from ...data.data import PredictionData
 from ...data_adapters import BreastPredictionDataAdapter
 from ...datasets.cit_to_gene import CITPredictionDataset
-from ...models.cit_to_gene import CIT, CITGenePredictor
+from ...models.cit_to_gene.cit import CIT
+from ...models.cit_to_gene.CiTGene import CITGenePredictor
 
 logger = logging.getLogger(__name__)
 
 class PredictionResults:
-    def __init__(self, gene_ids: list[str], save_path: str | None = None):
+    def __init__(self, gene_ids: list[str], results_dir: str | None = None):
         self.gene_ids = gene_ids
         self.predictions = []  # List of dicts with prediction data
-        self.save_path = save_path
+        self.results_dir = None
+        self.save_path = None
         
+        if results_dir:
+            os.makedirs(results_dir, exist_ok=True)
+            self.results_dir = results_dir
+            if not os.access(os.path.dirname(results_dir), os.W_OK):
+                raise ValueError(f"Results path {results_dir} is not writable")
+            self.save_path = os.path.join(self.results_dir, "predictions.csv")
+
     def add_prediction(self, sample_info: dict, gene_predictions: torch.Tensor):
         """Add a prediction result"""
         prediction_dict = {
@@ -56,12 +65,14 @@ class PredictionResults:
 class SimpleCITPredictor:
     def __init__(self, 
                  prediction_adapter: BreastPredictionDataAdapter,
-                 model_id: str,
-                 required_gene_ids: list[str],
+                 model_path : str,
+                 required_gene_ids: List[str],
+                 model_genes_path: str,
                  device: str = 'cuda',
-                 results_path: str | None = None,
+                 results_dir: str | None = None,
                  batch_size: int = 8,
                  num_workers: int = 4,
+                 logging_interval : int = 10
                  ):
         if len(prediction_adapter) == 0:
             raise ValueError("Empty prediction dataset detected")
@@ -71,11 +82,10 @@ class SimpleCITPredictor:
             raise ValueError(f"The device must be cpu or cuda, currently it is {device}")
         if device == 'cuda' and (not torch.cuda.is_available()):
             raise ValueError("Cuda is not available, please don't use")
-        
-        self.model_id = model_id
-        self.model_path = f'saved_models/cit_to_gene/model_{model_id}.pth'
-        self.gene_ids_file = f'saved_models/cit_to_gene/{model_id}.py'
-        
+
+        self.model_path = model_path
+        self.gene_ids_file = model_genes_path
+
         if not os.path.exists(self.model_path):
             raise ValueError(f"Model file not found at {self.model_path}")
         if not os.path.exists(self.gene_ids_file):
@@ -88,14 +98,11 @@ class SimpleCITPredictor:
         self.batch_size = batch_size
         self.num_workers = num_workers
         self.device = device
-        self.results = PredictionResults(gene_ids=self.gene_ids, save_path=results_path)
-        if results_path:
-            os.makedirs(os.path.dirname(results_path), exist_ok=True)
-        if results_path and not os.access(os.path.dirname(results_path), os.W_OK):
-            raise ValueError(f"Results path {results_path} is not writable")
-        
+        self.results_dir = results_dir if results_dir else None
+        self.results = PredictionResults(gene_ids=self.gene_ids, results_dir=self.results_dir)
         self.prediction_data = PredictionData(prediction_adapter)
         self.num_genes = len(self.gene_ids)
+        self.logging_interval = logging_interval
 
     def _load_gene_ids(self) -> list[str]:
         """Load gene IDs from the model's gene IDs file"""
@@ -138,7 +145,7 @@ class SimpleCITPredictor:
         logger.info(f"Prediction dataset: {len(prediction_dataset)} samples")
         logger.info(f"Batch size: {self.batch_size}")
         logger.info(f"Device: {self.device}")
-        logger.info(f"Model ID: {self.model_id}")
+        logger.info(f"Model Path: {self.model_path}")
         logger.info(f"Number of genes: {self.num_genes}")
         logger.info(f"Model path: {self.model_path}")
         if self.results.save_path:
@@ -146,6 +153,8 @@ class SimpleCITPredictor:
         else:
             logger.info("Results will not be saved to file")
         logger.info("=" * 60)
+        logger.info(f"Log interval: {self.logging_interval} batch(es)")
+
         
         # Initialize model and load state dict
         cit_backbone = CIT(img_size=224, in_chans=3,
@@ -167,26 +176,27 @@ class SimpleCITPredictor:
         logger.info("Starting prediction phase")
         
         with torch.no_grad():
-            for batch_idx, (images, sample_infos) in enumerate(prediction_dataloader):
+            for batch_idx, (image_tensor, image_name, x, y, barcode, wsi_id) in enumerate(prediction_dataloader):
                 # Move batch to device
-                images = images.to(self.device)
-                
+                image_tensor = image_tensor.to(self.device)
+
                 # Forward pass
-                predictions = model(images)
+                predictions = model(image_tensor)
                 
                 # Process each sample in the batch
-                for i in range(images.shape[0]):  # Use batch size instead of len(sample_infos['image_name'])
+                for i in range(image_tensor.shape[0]):  # Use batch size instead of len(sample_infos['image_name'])
                     sample_info = {
-                        'image_name': sample_infos['image_name'][i],
-                        'x': sample_infos['x'][i].item(),
-                        'y': sample_infos['y'][i].item(),
+                        'image_name': image_name[i],
+                        'x': x[i].item(),
+                        'y': y[i].item(),
                     }
                     gene_predictions = predictions[i]
                     self.results.add_prediction(sample_info, gene_predictions)
                 
                 # Log progress
-                progress = (batch_idx + 1) / len(prediction_dataloader) * 100
-                logger.info(f"Batch {batch_idx + 1}/{len(prediction_dataloader)} processed ({progress:.1f}%)")
+                if (batch_idx + 1) % self.logging_interval == 0:
+                    progress = (batch_idx + 1) / len(prediction_dataloader) * 100
+                    logger.info(f"Batch {batch_idx + 1}/{len(prediction_dataloader)} processed ({progress:.1f}%)")
         
         logger.info(f"Prediction phase completed")
         
