@@ -78,7 +78,9 @@ class CITTrainingDataset(Dataset): #type: ignore
         try:
             image = Image.open(datapoint.img_patch_path).convert('RGB')
             for aug in datapoint.aug_seq:
-                image = aug.apply(image)
+            if datapoint.aug_seq:
+                for aug in datapoint.aug_seq:
+                    image = aug.apply(image)
             image_tensor: Tensor = self.transform(image) # type: ignore
         except (IOError, OSError) as e:
             from ...constants.error_msg import ErrorMessage
