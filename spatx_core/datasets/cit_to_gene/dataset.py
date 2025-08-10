@@ -77,11 +77,13 @@ class CITTrainingDataset(Dataset): #type: ignore
         # Load and transform image
         try:
             image = Image.open(datapoint.img_patch_path).convert('RGB')
+            if datapoint.aug_seq:
+                for aug in datapoint.aug_seq:
+                    image = aug.apply(image)
             image_tensor: Tensor = self.transform(image) # type: ignore
         except (IOError, OSError) as e:
             from ...constants.error_msg import ErrorMessage
             raise IOError(ErrorMessage._failed_to_load_image(datapoint.img_patch_path)) from e
-        image_tensor: Tensor = self.transform(image) #type: ignore
         
         # Convert gene expression dictionary to tensor
         # Ensure consistent gene ordering by sorting keys
