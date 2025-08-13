@@ -16,7 +16,7 @@ class WarningMessages:
     """
 
     @staticmethod
-    def _wsi_missing_in_adapter(adapter_name: str) -> str:
+    def wsi_missing_in_adapter(adapter_name: str) -> str:
         """
         Generate a warning message for a missing WSI ID.
         
@@ -29,7 +29,7 @@ class WarningMessages:
         return f"The Adapter {adapter_name} is giving a datapoint without wsi id, if this is intentional please ignore this warning"
     
     @staticmethod
-    def _barcode_missing_in_adapter(adapter_name: str) -> str:
+    def barcode_missing_in_adapter(adapter_name: str) -> str:
         """
         Generate a warning message for a missing barcode.
         
@@ -42,7 +42,7 @@ class WarningMessages:
         return f"The Adapter {adapter_name} is giving a datapoint without barcode, if this is intentional please ignore this warning"
     
     @staticmethod
-    def _adapter_not_returning_x_y_coordinates(adapter_name: str, x: Optional[Any], y: Optional[Any]) -> str:
+    def adapter_not_returning_x_y_coordinates(adapter_name: str, x: Optional[Any], y: Optional[Any]) -> str:
         """
         Generate a warning message for incorrect coordinate types.
         

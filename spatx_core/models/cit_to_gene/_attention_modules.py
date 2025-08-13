@@ -211,7 +211,7 @@ class _CWAM_Module(Module):
         out = self.gamma * x + x
         return out
 
-class _WindowAttention_ACAM(nn.Module):
+class WindowAttention_ACAM(nn.Module):
     def __init__(self, dim : int, num_heads : int, qkv_bias : bool =True, qk_scale : float | None =None, attn_drop : float =0., proj_drop : float =0.):
         super().__init__() #type: ignore
         self.dim = dim

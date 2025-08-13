@@ -3,10 +3,11 @@ from typing import Type, List
 import torch
 import torch.nn as nn
 from torch.nn import Module
+from torch import Tensor
 from ._cit_building_blocks import (
-    _PatchEmbed, _BasicLayer, _FinalPatchExpand_X4, _PatchMerging,
-    _PatchExpand, _GhostModule, _BasicLayer_up,
-    _ConvMixer, _ConvBlockDDConv, _ConvBlock, _UpConvDDConv
+    PatchEmbed, BasicLayer, FinalPatchExpand_X4, PatchMerging,
+    PatchExpand, GhostModule, BasicLayer_up,
+    ConvMixer, ConvBlockDDConv, ConvBlock, UpConvDDConv
 )
 from timm.layers.weight_init import trunc_normal_ #type: ignore
 
@@ -37,7 +38,7 @@ class CIT(nn.Module):
         self.drop_path_rate = drop_path_rate
         self.norm_layer = nn.LayerNorm
 
-        self.patch_embed = _PatchEmbed(
+        self.patch_embed = PatchEmbed(
             img_size=img_size, patch_size=patch_size, in_chans=in_chans, embed_dim=embed_dim,
             norm_layer=norm_layer if self.patch_norm else None)
 
@@ -47,7 +48,7 @@ class CIT(nn.Module):
 
 
         if self.final_upsample == "expand_first":
-            self.up = _FinalPatchExpand_X4(input_resolution=(img_size // patch_size, img_size // patch_size),
+            self.up = FinalPatchExpand_X4(input_resolution=(img_size // patch_size, img_size // patch_size),
                                           dim_scale=4, dim=embed_dim)
             self.output = nn.Conv2d(in_channels=6, out_channels=1, kernel_size=1, bias=False)
 
@@ -61,7 +62,7 @@ class CIT(nn.Module):
 
         print("CiT-Net-T----embed_dim:{}; num_heads:{}; depths:{}".format(self.embed_dim, num_heads, depths))
 
-        self.layer1 = _BasicLayer(dim=self.embed_dim * 1,
+        self.layer1 = BasicLayer(dim=self.embed_dim * 1,
                             input_resolution=(56, 56),
                             depth=2,
                             num_heads=self.num_heads * 1,
@@ -73,10 +74,10 @@ class CIT(nn.Module):
                             attn_drop=self.attn_drop_rate,  # 0.
                             drop_path=dpr[0:2],
                             norm_layer=self.norm_layer,
-                            downsample=_PatchMerging,
+                            downsample=PatchMerging,
                             use_checkpoint=False)
 
-        self.layer2 = _BasicLayer(dim=self.embed_dim * 2,
+        self.layer2 = BasicLayer(dim=self.embed_dim * 2,
                             input_resolution=(28, 28),
                             depth=2,
                             num_heads=self.num_heads * 2,
@@ -88,10 +89,10 @@ class CIT(nn.Module):
                             attn_drop=self.attn_drop_rate,  # 0.
                             drop_path=dpr[2:4],
                             norm_layer=self.norm_layer,
-                            downsample=_PatchMerging,
+                            downsample=PatchMerging,
                             use_checkpoint=False)
 
-        self.layer3 = _BasicLayer(dim=self.embed_dim * 4,
+        self.layer3 = BasicLayer(dim=self.embed_dim * 4,
                             input_resolution=(14, 14),
                             depth=self.depth35,
                             num_heads=self.num_heads * 4,
@@ -103,10 +104,10 @@ class CIT(nn.Module):
                             attn_drop=self.attn_drop_rate,  # 0.
                             drop_path=self.drop_path3,
                             norm_layer=self.norm_layer,
-                            downsample=_PatchMerging,
+                            downsample=PatchMerging,
                             use_checkpoint=False)
 
-        self.layer4 = _BasicLayer(dim=self.embed_dim * 8,
+        self.layer4 = BasicLayer(dim=self.embed_dim * 8,
                             input_resolution=(7, 7),
                             depth=2,
                             num_heads=self.num_heads * 8,
@@ -123,15 +124,15 @@ class CIT(nn.Module):
 
         self.norm = norm_layer([self.num_features, self.size, self.size])
 
-        self.Patch_Expand1 = _PatchExpand(input_resolution=(7, 7),
+        self.Patch_Expand1 = PatchExpand(input_resolution=(7, 7),
                                         dim=self.embed_dim * 8,
                                         dim_scale=2,
                                         norm_layer=norm_layer)
 
 
-        self.concat_linear1 = _GhostModule(inp=self.embed_dim * 8, oup=self.embed_dim * 4)
+        self.concat_linear1 = GhostModule(inp=self.embed_dim * 8, oup=self.embed_dim * 4)
 
-        self.layer5 = _BasicLayer_up(dim=self.embed_dim * 4,
+        self.layer5 = BasicLayer_up(dim=self.embed_dim * 4,
                                     input_resolution=(14, 14),
                                     depth=self.depth35,
                                     num_heads=self.num_heads * 4,
@@ -145,12 +146,12 @@ class CIT(nn.Module):
 
                                     drop_path=self.drop_path3,
                                     norm_layer=norm_layer,
-                                    upsample=_PatchExpand,
+                                    upsample=PatchExpand,
                                     use_checkpoint=False)
 
-        self.concat_linear2 = _GhostModule(inp=self.embed_dim * 4, oup=self.embed_dim * 2)
+        self.concat_linear2 = GhostModule(inp=self.embed_dim * 4, oup=self.embed_dim * 2)
 
-        self.layer6 = _BasicLayer_up(dim=self.embed_dim * 2,
+        self.layer6 = BasicLayer_up(dim=self.embed_dim * 2,
                                     input_resolution=(28, 28),
                                     depth=2,
                                     num_heads=self.num_heads * 2,
@@ -164,12 +165,12 @@ class CIT(nn.Module):
 
                                     drop_path=dpr[2:4],
                                     norm_layer=norm_layer,
-                                    upsample=_PatchExpand,
+                                    upsample=PatchExpand,
                                     use_checkpoint=False)
 
-        self.concat_linear3 = _GhostModule(inp=self.embed_dim * 2, oup=self.embed_dim * 1)
+        self.concat_linear3 = GhostModule(inp=self.embed_dim * 2, oup=self.embed_dim * 1)
 
-        self.layer7 = _BasicLayer_up(dim=self.embed_dim * 1,
+        self.layer7 = BasicLayer_up(dim=self.embed_dim * 1,
                                     input_resolution=(56, 56),
                                     depth=2,
                                     num_heads=self.num_heads * 1,
@@ -187,29 +188,29 @@ class CIT(nn.Module):
                                     use_checkpoint=False)
 
         self.norm_up = norm_layer([self.embed_dim, self.size_out, self.size_out])
-        self.patch = _ConvMixer(dim=48, depth=5)  # 修改_ConvMixer层数
+        self.patch = ConvMixer(dim=48, depth=5)  # 修改_ConvMixer层数
         self.maxpool = nn.MaxPool2d(kernel_size=2, stride=2)
-        self.Conv1e = _ConvBlock(ch_in=48, ch_out=self.embed_dim * 1)
-        self.Conv1s = _ConvBlock(ch_in=48, ch_out=self.embed_dim * 1)
-        self.Conv2e = _ConvBlockDDConv(ch_in=self.embed_dim * 1, ch_out=self.embed_dim * 2)
-        self.Conv3e = _ConvBlockDDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 4)
-        self.Conv4e = _ConvBlockDDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 8)
-        self.Up4d = _UpConvDDConv(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4)
-        self.Up_conv4d = _ConvBlock(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4)
-        self.Up3d = _UpConvDDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2)
-        self.Up_conv3d = _ConvBlock(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2)
-        self.Up2d = _UpConvDDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1)
-        self.Up_conv2d = _ConvBlock(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1)
+        self.Conv1e = ConvBlock(ch_in=48, ch_out=self.embed_dim * 1)
+        self.Conv1s = ConvBlock(ch_in=48, ch_out=self.embed_dim * 1)
+        self.Conv2e = ConvBlockDDConv(ch_in=self.embed_dim * 1, ch_out=self.embed_dim * 2)
+        self.Conv3e = ConvBlockDDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 4)
+        self.Conv4e = ConvBlockDDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 8)
+        self.Up4d = UpConvDDConv(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4)
+        self.Up_conv4d = ConvBlock(ch_in=self.embed_dim * 8, ch_out=self.embed_dim * 4)
+        self.Up3d = UpConvDDConv(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2)
+        self.Up_conv3d = ConvBlock(ch_in=self.embed_dim * 4, ch_out=self.embed_dim * 2)
+        self.Up2d = UpConvDDConv(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1)
+        self.Up_conv2d = ConvBlock(ch_in=self.embed_dim * 2, ch_out=self.embed_dim * 1)
         self.Mid_Conv1 = nn.Conv2d(self.embed_dim * 2, self.embed_dim * 1, kernel_size=1, stride=1, padding=0)
         self.Mid_Conv2 = nn.Conv2d(self.embed_dim * 4, self.embed_dim * 2, kernel_size=1, stride=1, padding=0)
         self.Mid_Conv3 = nn.Conv2d(self.embed_dim * 8, self.embed_dim * 4, kernel_size=1, stride=1, padding=0)
         self.BN = nn.BatchNorm2d(1)
         self.CiT_Conv = nn.Conv2d(2, 1, kernel_size=1, stride=1, padding=0)
 
-    def _init_weights(self, m):
+    def _init_weights(self, m : Module):
         if isinstance(m, nn.Linear):
             trunc_normal_(m.weight, std=.02)
-            if isinstance(m, nn.Linear) and m.bias is not None:
+            if m.bias is not None:
                 nn.init.constant_(m.bias, 0)
         elif isinstance(m, nn.LayerNorm):
             nn.init.constant_(m.bias, 0)
@@ -224,14 +225,14 @@ class CIT(nn.Module):
         return {'relative_position_bias_table'}
 
 
-    def _up_x4(self, x):
+    def _up_x4(self, x : Tensor):
         if self.final_upsample == "expand_first":
             x = self.up(x)
             x = self.output(x)
 
         return x
 
-    def forward(self, x):   # 1,3,224,224
+    def forward(self, x : Tensor):   # 1,3,224,224
         x = self.patch(x)
         Cnn = x
         Swin = x

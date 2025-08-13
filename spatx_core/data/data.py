@@ -84,7 +84,7 @@ class TrainingData:
         """
         if len(self.adapter) > 0:
             if isinstance(self.adapter[0], TrainingDataPoint): #type: ignore
-                return self.adapter[0]._validate_TrainingDataPoint(adapter_name=self.adapter.name)
+                return self.adapter[0].validate_TrainingDataPoint(adapter_name=self.adapter.name)
             return False
         raise RuntimeError(f"The Current Data adapter: {self.adapter.name} is providing zero data length")
 
@@ -158,6 +158,6 @@ class PredictionData:
         """
         if len(self.adapter) > 0:
             if isinstance(self.adapter[0], PredictionDataPoint): #type: ignore
-                return self.adapter[0]._validate_TrainingDataPoint(adapter_name=self.adapter.name)
+                return self.adapter[0].validate_TrainingDataPoint(adapter_name=self.adapter.name)
             return False
         raise RuntimeError(f"The Current Prediction Data adapter: {self.adapter.name} is providing zero data length")

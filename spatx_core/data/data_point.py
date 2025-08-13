@@ -53,7 +53,7 @@ class TrainingDataPoint:
         self.barcode = barcode
         self.aug_seq = aug_seq
 
-    def _validate_TrainingDataPoint(self, adapter_name: str) -> bool:
+    def validate_TrainingDataPoint(self, adapter_name: str) -> bool:
         """
         Validate the data point for consistency and correctness.
         
@@ -70,15 +70,15 @@ class TrainingDataPoint:
             ValueError: If the image path does not exist or gene expression is not in the expected format.
         """
         if self.wsi_id is None:
-            warnings.warn(WarningMessages._wsi_missing_in_adapter(adapter_name))
+            warnings.warn(WarningMessages.wsi_missing_in_adapter(adapter_name))
         if self.barcode is None:
-            warnings.warn(WarningMessages._barcode_missing_in_adapter(adapter_name))
+            warnings.warn(WarningMessages.barcode_missing_in_adapter(adapter_name))
         if not os.path.exists(self.img_patch_path):
-            raise ValueError(ErrorMessage._image_missing_at_path_of_adapter(self.img_patch_path, adapter_name))
+            raise ValueError(ErrorMessage.image_missing_at_path_of_adapter(self.img_patch_path, adapter_name))
         if not isinstance(self.gene_expression, dict): #type: ignore
-            raise ValueError(ErrorMessage._adapter_not_returning_gene_expression(adapter_name, type(self.gene_expression)))
+            raise ValueError(ErrorMessage.adapter_not_returning_gene_expression(adapter_name, type(self.gene_expression)))
         if not isinstance(self.x, (float, int)) or not isinstance(self.y, (float, int)): #type: ignore
-            warnings.warn(WarningMessages._adapter_not_returning_x_y_coordinates(adapter_name, self.x, self.y))
+            warnings.warn(WarningMessages.adapter_not_returning_x_y_coordinates(adapter_name, self.x, self.y))
         return True
 
 
@@ -117,7 +117,7 @@ class PredictionDataPoint:
         self.wsi_id = wsi_id
         self.barcode = barcode
 
-    def _validate_TrainingDataPoint(self, adapter_name: str) -> bool:
+    def validate_TrainingDataPoint(self, adapter_name: str) -> bool:
         """
         Validate the prediction data point for consistency and correctness.
         
@@ -133,11 +133,11 @@ class PredictionDataPoint:
                 ValueError: If the image path does not exist.
             """
         if self.wsi_id is None:
-            warnings.warn(WarningMessages._wsi_missing_in_adapter(adapter_name))
+            warnings.warn(WarningMessages.wsi_missing_in_adapter(adapter_name))
         if self.barcode is None:
-            warnings.warn(WarningMessages._barcode_missing_in_adapter(adapter_name))
+            warnings.warn(WarningMessages.barcode_missing_in_adapter(adapter_name))
         if not os.path.exists(self.img_patch_path):
-            raise ValueError(ErrorMessage._image_missing_at_path_of_adapter(self.img_patch_path, adapter_name))
+            raise ValueError(ErrorMessage.image_missing_at_path_of_adapter(self.img_patch_path, adapter_name))
         if not isinstance(self.x, (float, int)) or not isinstance(self.y, (float, int)): #type: ignore
-            warnings.warn(WarningMessages._adapter_not_returning_x_y_coordinates(adapter_name, self.x, self.y))
+            warnings.warn(WarningMessages.adapter_not_returning_x_y_coordinates(adapter_name, self.x, self.y))
         return True

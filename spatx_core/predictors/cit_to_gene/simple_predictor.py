@@ -176,7 +176,7 @@ class SimpleCITPredictor:
         logger.info("Starting prediction phase")
         
         with torch.no_grad():
-            for batch_idx, (image_tensor, image_name, x, y, barcode, wsi_id) in enumerate(prediction_dataloader):
+            for batch_idx, (image_tensor, image_name, x, y, _, _) in enumerate(prediction_dataloader):
                 # Move batch to device
                 image_tensor = image_tensor.to(self.device)
 

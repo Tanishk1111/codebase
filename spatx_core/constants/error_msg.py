@@ -14,7 +14,7 @@ class ErrorMessage:
     """
     
     @staticmethod
-    def _image_missing_at_path_of_adapter(image_path: str, adapter_name: str) -> str:
+    def image_missing_at_path_of_adapter(image_path: str, adapter_name: str) -> str:
         """
         Generate an error message for a missing image file.
         
@@ -28,7 +28,7 @@ class ErrorMessage:
         return f"There is no image at path provided for adapter {adapter_name} at {image_path}"
     
     @staticmethod
-    def _adapter_not_returning_gene_expression(adapter_name: str, gene_expression_type: type) -> str:
+    def adapter_not_returning_gene_expression(adapter_name: str, gene_expression_type: type) -> str:
         """
         Generate an error message for incorrect gene expression data type.
         
@@ -42,7 +42,7 @@ class ErrorMessage:
         return f"The adapter {adapter_name} is not returning gene expression data in format dict[str, float], instead returning {gene_expression_type}"
     
     @staticmethod
-    def _directory_not_exists(directory_path: str) -> str:
+    def directory_not_exists(directory_path: str) -> str:
         """
         Generate an error message for a directory that doesn't exist.
         
@@ -55,7 +55,7 @@ class ErrorMessage:
         return f"The path {directory_path} does not exist"
     
     @staticmethod
-    def _file_not_exists(file_path: str) -> str:
+    def file_not_exists(file_path: str) -> str:
         """
         Generate an error message for a file that doesn't exist.
         
@@ -68,7 +68,7 @@ class ErrorMessage:
         return f"The file {file_path} does not exist"
     
     @staticmethod
-    def _missing_wsi_ids_in_csv(missing_wsi_ids: list[str]) -> str:
+    def missing_wsi_ids_in_csv(missing_wsi_ids: list[str]) -> str:
         """
         Generate an error message for missing WSI IDs in CSV.
         
@@ -81,7 +81,7 @@ class ErrorMessage:
         return f"The following WSI IDs are missing in the CSV: {missing_wsi_ids}"
     
     @staticmethod
-    def _duplicate_gene_ids(duplicates: list[str]) -> str:
+    def duplicate_gene_ids(duplicates: list[str]) -> str:
         """
         Generate an error message for duplicate gene IDs.
         
@@ -94,7 +94,7 @@ class ErrorMessage:
         return f"Duplicate gene IDs found: {duplicates}"
     
     @staticmethod
-    def _missing_columns_in_dataframe(missing: list[str]) -> str:
+    def missing_columns_in_dataframe(missing: list[str]) -> str:
         """
         Generate an error message for missing columns in DataFrame.
         
@@ -107,7 +107,7 @@ class ErrorMessage:
         return f"The following columns are missing in DataFrame: {missing}"
     
     @staticmethod
-    def _image_patch_not_found(img_patch_path: str) -> str:
+    def image_patch_not_found(img_patch_path: str) -> str:
         """
         Generate an error message for a missing image patch.
         
@@ -120,7 +120,7 @@ class ErrorMessage:
         return f"Image patch not found: {img_patch_path}"
     
     @staticmethod
-    def _failed_to_load_image(img_path: str) -> str:
+    def failed_to_load_image(img_path: str) -> str:
         """
         Generate an error message for failure to load an image file.
         

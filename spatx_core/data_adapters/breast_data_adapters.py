@@ -6,7 +6,7 @@ prediction data (without gene expression values) from breast cancer tissue sampl
 """
 
 import os
-from typing import Literal, List, Optional, Dict, Set, Tuple, Type
+from typing import Literal, List, Optional, Dict, Set, Tuple
 
 import pandas as pd
 
@@ -95,7 +95,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         # Validation
         for aug_seq in self.aug_seq_list:
             for aug in aug_seq:
-                if not isinstance(aug, BaseAugmentation):
+                if not isinstance(aug, BaseAugmentation): #type: ignore
                     raise TypeError(f"Expected BaseAugmentation instance, got {type(aug)}")
 
         # Base dataframe: original rows with augmentation=None
@@ -119,25 +119,25 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
     def _validate_image_dir(self, image_dir: str) -> None:
         """Validate that the image directory exists."""
         if not os.path.exists(image_dir):
-            raise ValueError(ErrorMessage._directory_not_exists(image_dir))
+            raise ValueError(ErrorMessage.directory_not_exists(image_dir))
             
     def _validate_csv_file(self, csv_file: str) -> None:
         """Validate that the CSV file exists."""
         if not os.path.exists(csv_file):
-            raise FileNotFoundError(ErrorMessage._file_not_exists(csv_file))
+            raise FileNotFoundError(ErrorMessage.file_not_exists(csv_file))
             
     def _validate_wsi_ids(self) -> None:
         """Validate that all specified WSI IDs are present in the dataset."""
         missing_wsi_ids = [wsi for wsi in self.wsi_ids if wsi not in self.df['id'].unique()]
         if missing_wsi_ids:
-            raise ValueError(ErrorMessage._missing_wsi_ids_in_csv(missing_wsi_ids))
+            raise ValueError(ErrorMessage.missing_wsi_ids_in_csv(missing_wsi_ids))
             
     def _validate_gene_ids(self) -> None:
         """Validate that gene IDs are unique and present in the dataset."""
         # Check for duplicates
         if len(self.gene_ids) != len(set(self.gene_ids)):
             duplicates = [gene for gene in self.gene_ids if self.gene_ids.count(gene) > 1]
-            raise ValueError(ErrorMessage._duplicate_gene_ids(duplicates))
+            raise ValueError(ErrorMessage.duplicate_gene_ids(duplicates))
         
         # Filter dataframe first to avoid checking for columns in rows we won't use
         self.df = self.df[self.df['id'].isin(self.wsi_ids)] #type: ignore
@@ -145,7 +145,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         # Check for missing columns
         missing = [col for col in self.gene_ids if col not in self.df.columns]
         if missing:
-            raise ValueError(ErrorMessage._missing_columns_in_dataframe(missing))
+            raise ValueError(ErrorMessage.missing_columns_in_dataframe(missing))
             
     def _prepare_dataframe(self) -> None:
         """Prepare the DataFrame by selecting relevant columns."""
@@ -162,6 +162,8 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         regions depending on the crop_method.
         """
         # Validate rectangles
+        if self.wsi_to_crops is None:
+            return
         for wsi_id, rects in self.wsi_to_crops.items():
             if wsi_id not in self.df['id'].unique():
                 raise ValueError(f"WSI ID '{wsi_id}' not found in data.")
@@ -189,7 +191,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
             
             # Keep or exclude based on method
             if (self.crop_method == 'outside' and not inside) or (self.crop_method == 'inside' and inside):
-                filtered_rows.append(idx)
+                filtered_rows.append(idx) #type: ignore
         
         # Filter the dataframe
         self.df = self.df.loc[filtered_rows].reset_index(drop=True)
@@ -214,7 +216,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
         img_patch_name = f"{barcode}_{wsi_id}.png"
         img_patch_path = os.path.join(self.image_dir, img_patch_name)
         if not os.path.exists(img_patch_path):
-            raise FileNotFoundError(ErrorMessage._image_patch_not_found(img_patch_path))
+            raise FileNotFoundError(ErrorMessage.image_patch_not_found(img_patch_path))
         
         # Create gene expression dictionary
         gene_expression = {gene: float(row[gene]) for gene in self.gene_cols}
@@ -316,25 +318,25 @@ class BreastPredictionDataAdapter(BasePredictionDataAdapter):
     def _validate_image_dir(self, image_dir: str) -> None:
         """Validate that the image directory exists."""
         if not os.path.exists(image_dir):
-            raise ValueError(ErrorMessage._directory_not_exists(image_dir))
+            raise ValueError(ErrorMessage.directory_not_exists(image_dir))
             
     def _validate_csv_file(self, csv_file: str) -> None:
         """Validate that the CSV file exists."""
         if not os.path.exists(csv_file):
-            raise FileNotFoundError(ErrorMessage._file_not_exists(csv_file))
+            raise FileNotFoundError(ErrorMessage.file_not_exists(csv_file))
             
     def _validate_required_columns(self) -> None:
         """Validate that the DataFrame has all required columns."""
         required_cols = ['barcode', 'id', 'x_pixel', 'y_pixel']
         missing = [col for col in required_cols if col not in self.df.columns]
         if missing:
-            raise ValueError(ErrorMessage._missing_columns_in_dataframe(missing))
+            raise ValueError(ErrorMessage.missing_columns_in_dataframe(missing))
             
     def _validate_wsi_ids(self) -> None:
         """Validate that all specified WSI IDs are present in the dataset."""
         missing_wsi_ids = [wsi for wsi in self.wsi_ids if wsi not in self.df['id'].unique()]
         if missing_wsi_ids:
-            raise ValueError(ErrorMessage._missing_wsi_ids_in_csv(missing_wsi_ids))
+            raise ValueError(ErrorMessage.missing_wsi_ids_in_csv(missing_wsi_ids))
             
     def _prepare_dataframe(self) -> None:
         """Prepare the DataFrame by filtering to include only specified WSI IDs."""
@@ -349,6 +351,8 @@ class BreastPredictionDataAdapter(BasePredictionDataAdapter):
         regions depending on the crop_method.
         """
         # Validate rectangles
+        if self.wsi_to_crops is None:
+            return
         for wsi_id, rects in self.wsi_to_crops.items():
             if wsi_id not in self.df['id'].unique():
                 raise ValueError(f"WSI ID '{wsi_id}' not found in data.")
@@ -376,7 +380,7 @@ class BreastPredictionDataAdapter(BasePredictionDataAdapter):
             
             # Keep or exclude based on method
             if (self.crop_method == 'train' and not inside) or (self.crop_method == 'evaluate' and inside):
-                filtered_rows.append(idx)
+                filtered_rows.append(idx) #type: ignore
         
         # Filter the dataframe
         self.df = self.df.loc[filtered_rows].reset_index(drop=True)
@@ -400,7 +404,7 @@ class BreastPredictionDataAdapter(BasePredictionDataAdapter):
         img_patch_name = f"{barcode}_{wsi_id}.png"
         img_patch_path = os.path.join(self.image_dir, img_patch_name)
         if not os.path.exists(img_patch_path):
-            raise FileNotFoundError(ErrorMessage._image_patch_not_found(img_patch_path))
+            raise FileNotFoundError(ErrorMessage.image_patch_not_found(img_patch_path))
         
         return PredictionDataPoint(
             x=row['x_pixel'],

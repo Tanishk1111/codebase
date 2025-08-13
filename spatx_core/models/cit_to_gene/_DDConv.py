@@ -12,9 +12,9 @@ from torch.nn.modules.utils import _pair  #type: ignore
 from torch.nn.parameter import Parameter
 
 
-class _DDConv(nn.Module):
+class DDConv(nn.Module):
     def __init__(self, inc : int , outc : int ,bias : bool,kernel_size : int =3, padding : int =1, stride : int =1 , modulation : bool =False) -> None:
-        super(_DDConv, self).__init__() #type: ignore
+        super(DDConv, self).__init__() #type: ignore
         self.kernel_size = kernel_size
         self.padding = padding
         self.stride = stride

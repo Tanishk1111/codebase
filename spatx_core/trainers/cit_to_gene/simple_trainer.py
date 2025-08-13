@@ -5,7 +5,7 @@ import torch
 import torch.optim as optim
 import numpy as np
 from torch.utils.data import DataLoader
-from scipy.stats import pearsonr
+from scipy.stats import pearsonr #type: ignore
 
 from ...data.data import TrainingData
 from ...data_adapters import BreastTrainingDataAdapter
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 class Results:
     def __init__(self, save_path: str | None = None):
         # Storage for per-epoch metrics
-        self.train_metrics = {
+        self.train_metrics = {  #type: ignore
             'per_gene_loss': [],      # List[List[float]] - [epoch][gene_idx]
             'per_gene_pearson': [],   # List[List[float]] - [epoch][gene_idx]
             'mean_loss': [],          # List[float] - [epoch]
@@ -28,7 +28,7 @@ class Results:
             'pearson_variance': []    # List[float] - [epoch]
         }
         
-        self.val_metrics = {
+        self.val_metrics = { #type: ignore
             'per_gene_loss': [],
             'per_gene_pearson': [],
             'mean_loss': [],
@@ -38,7 +38,7 @@ class Results:
         }
         
         # Best metrics tracking
-        self.best_metrics = {
+        self.best_metrics = { #type: ignore
             'per_gene': {
                 'best_loss': None,        # List[float] - best loss per gene
                 'best_pearson': None,     # List[float] - best pearson per gene
@@ -61,7 +61,7 @@ class Results:
                       all_predictions: torch.Tensor, all_targets: torch.Tensor,
                       epoch_loss: float):
         """Update metrics for given epoch and phase (train/val)"""
-        metrics = self.train_metrics if phase == 'train' else self.val_metrics
+        metrics = self.train_metrics if phase == 'train' else self.val_metrics #type: ignore
         
         # Convert to numpy for calculations
         preds = all_predictions.cpu().numpy()
@@ -75,54 +75,54 @@ class Results:
         for g in range(num_genes):
             # MSE per gene
             gene_loss = np.mean((preds[:, g] - targets[:, g]) ** 2)
-            per_gene_loss.append(float(gene_loss))
+            per_gene_loss.append(float(gene_loss)) #type: ignore
             
             # Pearson correlation per gene
             try:
                 result = pearsonr(preds[:, g].tolist(), targets[:, g].tolist())
-                pc = result.correlation  # This is the correlation coefficient
-                per_gene_pearson.append(float(pc) if not np.isnan(pc) else 0.0)
+                pc = result.correlation  # This is the correlation coefficient #type: ignore
+                per_gene_pearson.append(float(pc) if not np.isnan(pc) else 0.0) #type: ignore
             except Exception as e:
                 logger.debug(f"Failed to calculate Pearson correlation: {e}")
-                per_gene_pearson.append(0.0)
+                per_gene_pearson.append(0.0) #type: ignore
         
         # Update metrics
-        metrics['per_gene_loss'].append(per_gene_loss)
-        metrics['per_gene_pearson'].append(per_gene_pearson)
-        metrics['mean_loss'].append(float(epoch_loss))
-        mean_pearson = float(np.mean(per_gene_pearson))
-        metrics['mean_pearson'].append(mean_pearson)
-        metrics['loss_variance'].append(float(np.var(per_gene_loss)))
-        metrics['pearson_variance'].append(float(np.var(per_gene_pearson)))
+        metrics['per_gene_loss'].append(per_gene_loss) #type: ignore
+        metrics['per_gene_pearson'].append(per_gene_pearson) #type: ignore
+        metrics['mean_loss'].append(float(epoch_loss)) #type: ignore
+        mean_pearson = float(np.mean(per_gene_pearson)) #type: ignore
+        metrics['mean_pearson'].append(mean_pearson) #type: ignore
+        metrics['loss_variance'].append(float(np.var(per_gene_loss))) #type: ignore
+        metrics['pearson_variance'].append(float(np.var(per_gene_pearson))) #type: ignore
         
         # Update best metrics if this is validation phase
         if phase == 'val':
             # Initialize best metrics arrays if not done yet
-            if self.best_metrics['per_gene']['best_loss'] is None:
-                num_genes = len(per_gene_loss)
-                self.best_metrics['per_gene']['best_loss'] = [float('inf')] * num_genes
-                self.best_metrics['per_gene']['best_pearson'] = [-1.0] * num_genes
-                self.best_metrics['per_gene']['best_loss_epoch'] = [0] * num_genes
-                self.best_metrics['per_gene']['best_pearson_epoch'] = [0] * num_genes
+            if self.best_metrics['per_gene']['best_loss'] is None: #type: ignore
+                num_genes = len(per_gene_loss) #type: ignore
+                self.best_metrics['per_gene']['best_loss'] = [float('inf')] * num_genes #type: ignore
+                self.best_metrics['per_gene']['best_pearson'] = [-1.0] * num_genes #type: ignore
+                self.best_metrics['per_gene']['best_loss_epoch'] = [0] * num_genes #type: ignore
+                self.best_metrics['per_gene']['best_pearson_epoch'] = [0] * num_genes #type: ignore
             
             # Update per-gene best metrics
-            for g in range(len(per_gene_loss)):
-                if per_gene_loss[g] < self.best_metrics['per_gene']['best_loss'][g]:
-                    self.best_metrics['per_gene']['best_loss'][g] = per_gene_loss[g]
-                    self.best_metrics['per_gene']['best_loss_epoch'][g] = epoch
+            for g in range(len(per_gene_loss)): #type: ignore
+                if per_gene_loss[g] < self.best_metrics['per_gene']['best_loss'][g]: #type: ignore
+                    self.best_metrics['per_gene']['best_loss'][g] = per_gene_loss[g] #type: ignore
+                    self.best_metrics['per_gene']['best_loss_epoch'][g] = epoch #type: ignore
                 
-                if per_gene_pearson[g] > self.best_metrics['per_gene']['best_pearson'][g]:
-                    self.best_metrics['per_gene']['best_pearson'][g] = per_gene_pearson[g]
-                    self.best_metrics['per_gene']['best_pearson_epoch'][g] = epoch
+                if per_gene_pearson[g] > self.best_metrics['per_gene']['best_pearson'][g]: #type: ignore
+                    self.best_metrics['per_gene']['best_pearson'][g] = per_gene_pearson[g] #type: ignore
+                    self.best_metrics['per_gene']['best_pearson_epoch'][g] = epoch #type: ignore
             
             # Update overall best metrics
-            if epoch_loss < self.best_metrics['overall']['best_mean_loss']:
-                self.best_metrics['overall']['best_mean_loss'] = epoch_loss
-                self.best_metrics['overall']['best_loss_epoch'] = epoch
+            if epoch_loss < self.best_metrics['overall']['best_mean_loss']: #type: ignore
+                self.best_metrics['overall']['best_mean_loss'] = epoch_loss #type: ignore
+                self.best_metrics['overall']['best_loss_epoch'] = epoch #type: ignore
             
-            if mean_pearson > self.best_metrics['overall']['best_mean_pearson']:
-                self.best_metrics['overall']['best_mean_pearson'] = mean_pearson
-                self.best_metrics['overall']['best_pearson_epoch'] = epoch
+            if mean_pearson > self.best_metrics['overall']['best_mean_pearson']: #type: ignore
+                self.best_metrics['overall']['best_mean_pearson'] = mean_pearson #type: ignore
+                self.best_metrics['overall']['best_pearson_epoch'] = epoch #type: ignore
             
             # Update best validation loss for model saving
             if epoch_loss < self.best_val_loss:
@@ -139,40 +139,40 @@ class Results:
         
         # Save metrics to files
         for phase in ['train', 'val']:
-            metrics = self.train_metrics if phase == 'train' else self.val_metrics
+            metrics = self.train_metrics if phase == 'train' else self.val_metrics #type: ignore
             
             # Save detailed results
             with open(os.path.join(self.save_path, f'{phase}_metrics.txt'), 'w') as f:
                 # Write best overall metrics
                 f.write("Best Overall Metrics:\n")
                 f.write("=" * 50 + "\n")
-                f.write(f"Best Mean Loss: {self.best_metrics['overall']['best_mean_loss']:.6f} "
-                       f"(Epoch {self.best_metrics['overall']['best_loss_epoch']})\n")
-                f.write(f"Best Mean Pearson: {self.best_metrics['overall']['best_mean_pearson']:.6f} "
-                       f"(Epoch {self.best_metrics['overall']['best_pearson_epoch']})\n")
+                f.write(f"Best Mean Loss: {self.best_metrics['overall']['best_mean_loss']:.6f} " #type: ignore
+                       f"(Epoch {self.best_metrics['overall']['best_loss_epoch']})\n") #type: ignore
+                f.write(f"Best Mean Pearson: {self.best_metrics['overall']['best_mean_pearson']:.6f} " #type: ignore
+                       f"(Epoch {self.best_metrics['overall']['best_pearson_epoch']})\n") #type: ignore
                 f.write("\nBest Per-Gene Metrics:\n")
                 f.write("-" * 40 + "\n")
                 
                 # Write best per-gene metrics
-                for g in range(len(self.best_metrics['per_gene']['best_loss'])):
+                for g in range(len(self.best_metrics['per_gene']['best_loss'])): #type: ignore
                     f.write(f"Gene {g}:\n")
-                    f.write(f"  Best Loss: {self.best_metrics['per_gene']['best_loss'][g]:.6f} "
-                           f"(Epoch {self.best_metrics['per_gene']['best_loss_epoch'][g]})\n")
-                    f.write(f"  Best Pearson: {self.best_metrics['per_gene']['best_pearson'][g]:.6f} "
-                           f"(Epoch {self.best_metrics['per_gene']['best_pearson_epoch'][g]})\n")
+                    f.write(f"  Best Loss: {self.best_metrics['per_gene']['best_loss'][g]:.6f} " #type: ignore
+                           f"(Epoch {self.best_metrics['per_gene']['best_loss_epoch'][g]})\n") #type: ignore
+                    f.write(f"  Best Pearson: {self.best_metrics['per_gene']['best_pearson'][g]:.6f} " #type: ignore
+                           f"(Epoch {self.best_metrics['per_gene']['best_pearson_epoch'][g]})\n") #type: ignore
                 
                 f.write("\nPer-Epoch Metrics:\n")
                 f.write("=" * 50 + "\n\n")
                 
                 # Write per-epoch metrics
-                for epoch in range(len(metrics['mean_loss'])):
+                for epoch in range(len(metrics['mean_loss'])): #type: ignore
                     f.write(f"Epoch {epoch}:\n")
                     f.write(f"Mean Loss: {metrics['mean_loss'][epoch]:.6f}\n")
                     f.write(f"Mean Pearson: {metrics['mean_pearson'][epoch]:.6f}\n")
                     f.write(f"Loss Variance: {metrics['loss_variance'][epoch]:.6f}\n")
                     f.write(f"Pearson Variance: {metrics['pearson_variance'][epoch]:.6f}\n")
                     f.write("\nPer-gene metrics:\n")
-                    for g in range(len(metrics['per_gene_loss'][epoch])):
+                    for g in range(len(metrics['per_gene_loss'][epoch])): #type: ignore
                         f.write(f"Gene {g}: Loss={metrics['per_gene_loss'][epoch][g]:.6f}, "
                                f"Pearson={metrics['per_gene_pearson'][epoch][g]:.6f}\n")
                     f.write("\n" + "-"*40 + "\n")
@@ -186,8 +186,8 @@ class SimpleCITTrainer:
                  learning_rate: float = 0.001, 
                  device: str  = 'cuda',
                  results_dir: str | None = None,
-                 batch_size = 8,
-                 num_workers = 4,
+                 batch_size : int = 8,
+                 num_workers : int = 4,
                  logging_interval: int = 1,
                  ):
         if len(train_adapter) == 0 or len(validation_adapter) == 0:
@@ -283,11 +283,11 @@ class SimpleCITTrainer:
                 # Backward pass and optimize
                 optimizer.zero_grad()
                 loss.backward()
-                optimizer.step()
+                optimizer.step() #type: ignore
                 
                 # Collect predictions and targets for metrics
-                train_predictions.append(predictions.detach())
-                train_targets.append(expressions.detach())
+                train_predictions.append(predictions.detach()) #type: ignore
+                train_targets.append(expressions.detach()) #type: ignore
                 train_loss += loss.item()
                 
                 # Log batch progress
@@ -297,8 +297,8 @@ class SimpleCITTrainer:
             
             # Compute epoch metrics for training
             avg_train_loss = train_loss / len(train_dataloader)
-            train_predictions = torch.cat(train_predictions, dim=0)
-            train_targets = torch.cat(train_targets, dim=0)
+            train_predictions = torch.cat(train_predictions, dim=0) #type: ignore
+            train_targets = torch.cat(train_targets, dim=0) #type: ignore
             self.results.update_metrics(epoch, 'train', 
                                      train_predictions, train_targets, 
                                      avg_train_loss)
@@ -321,14 +321,14 @@ class SimpleCITTrainer:
                     loss = criterion(predictions, expressions)
                     
                     # Collect predictions and targets for metrics
-                    val_predictions.append(predictions)
-                    val_targets.append(expressions)
+                    val_predictions.append(predictions) #type: ignore
+                    val_targets.append(expressions) #type: ignore
                     val_loss += loss.item()
             
             # Compute epoch metrics for validation
             avg_val_loss = val_loss / len(validation_dataloader)
-            val_predictions = torch.cat(val_predictions, dim=0)
-            val_targets = torch.cat(val_targets, dim=0)
+            val_predictions = torch.cat(val_predictions, dim=0) #type: ignore
+            val_targets = torch.cat(val_targets, dim=0) #type: ignore
             self.results.update_metrics(epoch, 'val',
                                      val_predictions, val_targets,
                                      avg_val_loss)
@@ -336,7 +336,7 @@ class SimpleCITTrainer:
             logger.info(f"Validation phase completed - Average Loss: {avg_val_loss:.6f}")
             
             # Calculate validation metrics for logging
-            val_mean_pearson = self.results.val_metrics['mean_pearson'][-1]
+            val_mean_pearson = self.results.val_metrics['mean_pearson'][-1] #type: ignore
             
             # Epoch summary
             logger.info(f"Epoch {epoch + 1} Summary:")
@@ -362,8 +362,8 @@ class SimpleCITTrainer:
         logger.info("=" * 60)
         logger.info(f"Best validation loss achieved: {best_val_loss:.6f}")
         logger.info(f"Best validation loss epoch: {self.results.best_epoch}")
-        logger.info(f"Best overall mean loss: {self.results.best_metrics['overall']['best_mean_loss']:.6f}")
-        logger.info(f"Best overall mean Pearson: {self.results.best_metrics['overall']['best_mean_pearson']:.6f}")
+        logger.info(f"Best overall mean loss: {self.results.best_metrics['overall']['best_mean_loss']:.6f}") #type: ignore
+        logger.info(f"Best overall mean Pearson: {self.results.best_metrics['overall']['best_mean_pearson']:.6f}") #type: ignore
         if self.results.save_path:
             logger.info(f"Detailed results saved to: {self.results.save_path}")
         logger.info("=" * 60)

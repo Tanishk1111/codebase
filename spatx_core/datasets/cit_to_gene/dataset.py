@@ -13,11 +13,12 @@ import torch
 from torch import Tensor
 from torch.utils.data import Dataset
 from torchvision import transforms  # type: ignore
+from torchvision.transforms import functional as F  # type: ignore
 from PIL import Image
 
 from ...data.data import TrainingData, PredictionData
 
-class CITTrainingDataset(Dataset): #type: ignore
+class CITTrainingDataset(Dataset[Tuple[Tensor, Tensor, str]]):
     """
     PyTorch Dataset for training CIT-to-gene models.
     
@@ -77,13 +78,14 @@ class CITTrainingDataset(Dataset): #type: ignore
         # Load and transform image
         try:
             image = Image.open(datapoint.img_patch_path).convert('RGB')
+            image = F.to_tensor(image)
             if datapoint.aug_seq:
                 for aug in datapoint.aug_seq:
                     image = aug.apply(image)
             image_tensor: Tensor = self.transform(image) # type: ignore
         except (IOError, OSError) as e:
             from ...constants.error_msg import ErrorMessage
-            raise IOError(ErrorMessage._failed_to_load_image(datapoint.img_patch_path)) from e
+            raise IOError(ErrorMessage.failed_to_load_image(datapoint.img_patch_path)) from e
         
         # Convert gene expression dictionary to tensor
         # Ensure consistent gene ordering by sorting keys
@@ -96,7 +98,7 @@ class CITTrainingDataset(Dataset): #type: ignore
         return image_tensor, expression_tensor, sample_id
 
 
-class CITPredictionDataset(Dataset): #type: ignore
+class CITPredictionDataset(Dataset[Tuple[Tensor, str, int | None, int | None, str | None, str | None]]):
     """
     PyTorch Dataset for CIT-to-gene prediction.
     
@@ -159,7 +161,7 @@ class CITPredictionDataset(Dataset): #type: ignore
             image_tensor: Tensor = self.transform(image) #type:ignore
         except (IOError, OSError) as e:
             from ...constants.error_msg import ErrorMessage
-            raise IOError(ErrorMessage._failed_to_load_image(datapoint.img_patch_path)) from e
+            raise IOError(ErrorMessage.failed_to_load_image(datapoint.img_patch_path)) from e
         
         # Extract image name from path
         image_name = os.path.basename(datapoint.img_patch_path)

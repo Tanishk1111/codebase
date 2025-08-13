@@ -18,11 +18,11 @@ from timm.layers.drop import DropPath
 from torch import Tensor
 from torch.nn import Module
 
-from ._attention_modules import  _WindowAttention_ACAM
-from ._DDConv import _DDConv
+from ._attention_modules import WindowAttention_ACAM
+from ._DDConv import DDConv
 from ._utils import window_partition, window_reverse
 
-class _PatchEmbed(nn.Module):
+class PatchEmbed(nn.Module):
     def __init__(self, img_size : int =224, patch_size : int =4, in_chans : int =3, embed_dim : int =96, norm_layer : Type[Module] | None = None):
         super().__init__() #type: ignore
         self.patch_size = (patch_size, patch_size)
@@ -49,9 +49,9 @@ class _PatchEmbed(nn.Module):
         flops += Ho * Wo * self.embed_dim
         return flops
 
-class _oneXone_conv(nn.Module):
+class oneXone_conv(nn.Module):
     def __init__(self, in_features : int, hidden_features : int | None =None, out_features : int | None =None, act_layer : Type[nn.Module] =nn.GELU, drop : float =0.):
-        super(_oneXone_conv, self).__init__() #type: ignore
+        super(oneXone_conv, self).__init__() #type: ignore
         out_features = out_features or in_features
         hidden_features = hidden_features or in_features
         self.Conv1 = nn.Sequential(
@@ -72,9 +72,9 @@ class _oneXone_conv(nn.Module):
         x = self.drop(x)
         return x
 
-class _GhostModule(nn.Module):
+class GhostModule(nn.Module):
     def __init__(self, inp : int, oup : int | None =None, kernel_size : int =1, ratio : int =2, dw_size : int =3, stride : int =1, relu : bool =True):
-        super(_GhostModule, self).__init__() #type: ignore
+        super(GhostModule, self).__init__() #type: ignore
         oup = oup or inp
         init_channels = math.ceil(oup // ratio)
         new_channels = init_channels*(ratio-1)
@@ -97,9 +97,9 @@ class _GhostModule(nn.Module):
         out = torch.cat([x1, x2], dim=1)
         return out
 
-class _GhostModule_Up(nn.Module):
+class GhostModule_Up(nn.Module):
     def __init__(self, inp : int, oup : int | None =None, kernel_size : int =1, ratio : int =2, dw_size : int =3, stride : int =1, relu : bool =True):
-        super(_GhostModule_Up, self).__init__() #type: ignore
+        super(GhostModule_Up, self).__init__() #type: ignore
         oup = oup or inp
         init_channels = inp
         new_channels = init_channels
@@ -122,7 +122,7 @@ class _GhostModule_Up(nn.Module):
         out = torch.cat([x1, x2], dim=1)
         return out
 
-class _SwinTransformerBlock(nn.Module):
+class SwinTransformerBlock(nn.Module):
     def __init__(self, dim : int, input_resolution : tuple[int, int], num_heads : int, window_size : int =7, shift_size : int =0,
                  mlp_ratio : float =2., qkv_bias : bool =True, qk_scale : float | None =None, drop : float =0., attn_drop : float =0., drop_path : List[float] =[0.],
                  act_layer : Type[nn.Module] =nn.GELU, norm_layer : Type[nn.Module] =nn.LayerNorm):
@@ -144,7 +144,7 @@ class _SwinTransformerBlock(nn.Module):
         self.norm1 = norm_layer(dim)
         self.norm2 = norm_layer([dim, input_resolution[0], input_resolution[1]])
 
-        self.attn = _WindowAttention_ACAM(
+        self.attn = WindowAttention_ACAM(
             dim, num_heads=num_heads,
             qkv_bias=qkv_bias, qk_scale=qk_scale, attn_drop=attn_drop, proj_drop=drop)
 
@@ -174,9 +174,9 @@ class _SwinTransformerBlock(nn.Module):
 
         self.register_buffer("attn_mask", attn_mask)
         self.drop_path = DropPath(drop_path[0]) if drop_path[0] > 0. else nn.Identity()
-        self.mlp = _GhostModule(inp=dim)
+        self.mlp = GhostModule(inp=dim)
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         B, C, H, W = x.shape
 
         shortcut1 = x
@@ -209,7 +209,7 @@ class _SwinTransformerBlock(nn.Module):
         x = shortcut2 + self.drop_path(self.mlp(x))
         return x
 
-class _PatchMerging(nn.Module):
+class PatchMerging(nn.Module):
     def __init__(self, input_resolution : tuple[int, int], dim : int, norm_layer : Type[nn.Module] =nn.LayerNorm):
         super().__init__() #type: ignore
         self.input_resolution = input_resolution
@@ -218,7 +218,7 @@ class _PatchMerging(nn.Module):
         w = int(w/2)
         self.dim = dim
         self.norm = norm_layer([4*dim, h, w])
-        self.reduction = _GhostModule(inp=4 * dim, oup=2 * dim, ratio=4)
+        self.reduction = GhostModule(inp=4 * dim, oup=2 * dim, ratio=4)
 
     def forward(self, x : Tensor):
         x0 = x[:, :, 0::2, 0::2]  # B C H/2 W/2
@@ -241,8 +241,8 @@ class _PatchMerging(nn.Module):
         flops += (H // 2) * (W // 2) * 4 * self.dim * 2 * self.dim
         return flops
 
-class _BasicLayer(nn.Module):
-    def __init__(self, dim, input_resolution, depth, num_heads, window_size,
+class BasicLayer(nn.Module):
+    def __init__(self, dim : int , input_resolution : tuple[int, int], depth, num_heads : int , window_size: int,
                  mlp_ratio=4., qkv_bias=True, qk_scale=None, drop=0., attn_drop=0.,
                  drop_path : List[float] = [0.], norm_layer=nn.LayerNorm, downsample=None, use_checkpoint=False):
 
@@ -253,7 +253,7 @@ class _BasicLayer(nn.Module):
         self.use_checkpoint = use_checkpoint
 
         self.blocks = nn.ModuleList([
-            _SwinTransformerBlock(dim=dim, input_resolution=input_resolution,
+            SwinTransformerBlock(dim=dim, input_resolution=input_resolution,
                                  num_heads=num_heads, window_size=window_size,
                                  shift_size=0 if (i % 2 == 0) else window_size // 2,
                                  mlp_ratio=mlp_ratio,
@@ -268,7 +268,7 @@ class _BasicLayer(nn.Module):
         else:
             self.downsample = None
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         for blk in self.blocks:
             if self.use_checkpoint:
                 x = checkpoint.checkpoint(blk, x)
@@ -281,12 +281,12 @@ class _BasicLayer(nn.Module):
     def extra_repr(self) -> str:
         return f"dim={self.dim}, input_resolution={self.input_resolution}, depth={self.depth}"
 
-class _PatchExpand(nn.Module):
+class PatchExpand(nn.Module):
     def __init__(self, input_resolution : tuple[int, int], dim : int, dim_scale : int =2, norm_layer : Type[nn.Module] =nn.LayerNorm):
         super().__init__() #type: ignore
         self.input_resolution = input_resolution
         self.dim = dim
-        self.expand = _GhostModule_Up(inp=dim) if dim_scale == 2 else nn.Identity()
+        self.expand = GhostModule_Up(inp=dim) if dim_scale == 2 else nn.Identity()
         self.norm = norm_layer([dim // dim_scale, input_resolution[0]*2, input_resolution[1]*2])
 
     def forward(self, x: Tensor):
@@ -297,8 +297,8 @@ class _PatchExpand(nn.Module):
 
         return x
 
-class _BasicLayer_up(nn.Module):
-    def __init__(self, dim, input_resolution, depth, num_heads, window_size,
+class BasicLayer_up(nn.Module):
+    def __init__(self, dim , input_resolution, depth, num_heads, window_size,
                  mlp_ratio=4., qkv_bias=True, qk_scale=None, drop=0., attn_drop=0.,
                  drop_path : List[float] =[0.], norm_layer : Type[Module] = nn.LayerNorm, upsample=None, use_checkpoint=False):
 
@@ -309,7 +309,7 @@ class _BasicLayer_up(nn.Module):
         self.use_checkpoint = use_checkpoint
 
         self.blocks = nn.ModuleList([
-            _SwinTransformerBlock(dim=dim, input_resolution=input_resolution,
+            SwinTransformerBlock(dim=dim, input_resolution=input_resolution,
                                  num_heads=num_heads, window_size=window_size,
                                  shift_size=0 if (i % 2 == 0) else window_size // 2,
                                  mlp_ratio=mlp_ratio,
@@ -320,11 +320,11 @@ class _BasicLayer_up(nn.Module):
             for i in range(depth)])
 
         if upsample is not None:
-            self.upsample = _PatchExpand(input_resolution, dim=dim, dim_scale=2, norm_layer=norm_layer)
+            self.upsample = PatchExpand(input_resolution, dim=dim, dim_scale=2, norm_layer=norm_layer)
         else:
             self.upsample = None
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         for blk in self.blocks:
             if self.use_checkpoint:
                 x = checkpoint.checkpoint(blk, x)
@@ -334,13 +334,13 @@ class _BasicLayer_up(nn.Module):
             x = self.upsample(x)
         return x
 
-class _FinalPatchExpand_X4(nn.Module):
+class FinalPatchExpand_X4(nn.Module):
     def __init__(self, input_resolution : tuple[int, int], dim : int, dim_scale : int =4, norm_layer : Type[nn.Module] =nn.LayerNorm):
         super().__init__() #type: ignore
         self.input_resolution = input_resolution
         self.dim = dim
         self.dim_scale = dim_scale
-        self.expand = _oneXone_conv(in_features = dim, out_features = 16 * dim) if dim_scale == 2 else nn.Identity()
+        self.expand = oneXone_conv(in_features = dim, out_features = 16 * dim) if dim_scale == 2 else nn.Identity()
         self.output_dim = dim
         self.norm = norm_layer([6, input_resolution[0]*4, input_resolution[1]*4])
 
@@ -351,9 +351,9 @@ class _FinalPatchExpand_X4(nn.Module):
         x = self.norm(x)
         return x
 
-class _ConvBlock(nn.Module):
-    def __init__(self, ch_in, ch_out):
-        super(_ConvBlock, self).__init__()
+class ConvBlock(nn.Module):
+    def __init__(self, ch_in : int , ch_out : int ):
+        super(ConvBlock, self).__init__() #type: ignore
         self.conv = nn.Sequential(
             nn.Conv2d(ch_in, ch_out, kernel_size=3, stride=1, padding=1, bias=True),
             nn.BatchNorm2d(ch_out),
@@ -363,49 +363,47 @@ class _ConvBlock(nn.Module):
             nn.ReLU(inplace=True)
         )
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         x = self.conv(x)
         return x
 
 
-class _ConvBlockDDConv(nn.Module):
-    def __init__(self, ch_in, ch_out):
-        super(_ConvBlockDDConv, self).__init__()
+class ConvBlockDDConv(nn.Module):
+    def __init__(self, ch_in : int , ch_out : int):
+        super(ConvBlockDDConv, self).__init__() #type: ignore
         self.conv = nn.Sequential(
-            _DDConv(ch_in, ch_out, bias = True, kernel_size=3, stride=1, padding=1),
+            DDConv(ch_in, ch_out, bias = True, kernel_size=3, stride=1, padding=1),
 
             nn.BatchNorm2d(ch_out),
             nn.ReLU(inplace=True),
 
-            _DDConv(ch_out, ch_out, bias= True, kernel_size=3, stride=1, padding=1),
+            DDConv(ch_out, ch_out, bias= True, kernel_size=3, stride=1, padding=1),
 
             nn.BatchNorm2d(ch_out),
             nn.ReLU(inplace=True)
         )
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         x = self.conv(x)
         return x
 
-class _UpConvDDConv(nn.Module):
+class UpConvDDConv(nn.Module):
     def __init__(self, ch_in : int, ch_out :int):
-        super(_UpConvDDConv, self).__init__()
+        super(UpConvDDConv, self).__init__() #type: ignore
         self.up = nn.Sequential(
             nn.Upsample(scale_factor=2),
-
-            _DDConv(ch_in, ch_out,kernel_size=1, bias = True),
-
+            DDConv(ch_in, ch_out,kernel_size=1, bias = True),
             nn.BatchNorm2d(ch_out),
             nn.ReLU(inplace=True)
         )
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         x = self.up(x)
         return x
 
-class _ConvMixerLayer(nn.Module):
-    def __init__(self, dim, kernel_size=9):
-        super().__init__()
+class ConvMixerLayer(nn.Module):
+    def __init__(self, dim : int , kernel_size : int =9):
+        super().__init__() #type: ignore
         self.Resnet = nn.Sequential(
             nn.Conv2d(dim, dim, kernel_size=kernel_size, groups=dim, padding=4),
             nn.GELU(),
@@ -416,15 +414,15 @@ class _ConvMixerLayer(nn.Module):
             nn.GELU(),
             nn.BatchNorm2d(dim)
         )
-    def forward(self, x):
+    def forward(self, x : Tensor):
         x = x + self.Resnet(x)
         x = self.Conv_1x1(x)
         return x
 
 
-class _ConvMixer(nn.Module):
-    def __init__(self, dim=512, depth=1, kernel_size=9, patch_size=4, n_classes=1000):
-        super().__init__()
+class ConvMixer(nn.Module):
+    def __init__(self, dim : int =512, depth : int =1, kernel_size : int =9, patch_size : int =4, n_classes : int =1000):
+        super().__init__() #type: ignore
         self.conv2d1 = nn.Sequential(
             nn.Conv2d(3, dim, kernel_size=patch_size, stride=patch_size),
             nn.GELU(),
@@ -433,7 +431,7 @@ class _ConvMixer(nn.Module):
         self._ConvMixer_blocks = nn.ModuleList([])
 
         for _ in range(depth):
-            self._ConvMixer_blocks.append(_ConvMixerLayer(dim=dim, kernel_size=kernel_size))
+            self._ConvMixer_blocks.append(ConvMixerLayer(dim=dim, kernel_size=kernel_size))
 
         self.head = nn.Sequential(
             nn.AdaptiveAvgPool2d((1, 1)),
@@ -441,7 +439,7 @@ class _ConvMixer(nn.Module):
             nn.Linear(dim, n_classes)
         )
 
-    def forward(self, x):
+    def forward(self, x : Tensor):
         x = self.conv2d1(x)
 
         for _ConvMixer_block in self._ConvMixer_blocks:
