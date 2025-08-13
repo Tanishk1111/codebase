@@ -23,27 +23,27 @@ logging.basicConfig(level=logging.INFO)
 #     }
 
 train_adp = BreastTrainingDataAdapter(
-        image_dir= "usage/20x",
-        breast_csv= "usage/breast.csv",
+        image_dir= "data/20x",
+        breast_csv= "data/breast.csv",
         wsi_ids= ["NCBI783"],
         gene_ids= ["ABCC11"],
         # wsi_to_crops=wsi_to_crops,
-        # crop_method= "train"
+        # crop_method= "outside"
         aug_seq_list= aug_seq_list,
     )
 
 validation_adp = BreastTrainingDataAdapter(
-        image_dir= "usage/20x",
-        breast_csv= "usage/breast.csv",
+        image_dir= "data/20x",
+        breast_csv= "data/breast.csv",
         wsi_ids= ["NCBI783"],
         gene_ids= ["ABCC11"],
         # wsi_to_crops= wsi_to_crops,
-        # crop_method= "evaluate"
+        # crop_method= "inside"
     )
 
 pred_adp = BreastPredictionDataAdapter(
-        image_dir= "usage/20x",
-        prediction_csv= "usage/breast.csv",
+        image_dir= "data/20x",
+        prediction_csv= "data/breast.csv",
         wsi_ids= ["NCBI783"],
     )
 
@@ -67,7 +67,7 @@ def main2():
         prediction_adapter= pred_adp,
         model_path= "model.pth",
         required_gene_ids= ["ABCC11"],
-        model_genes_path= "usage/gene_ids.py",
+        model_genes_path= "data/gene_ids.py",
         device= "cuda",
         results_dir= "/DATA1/purushottam/BTP/spatX/spatx_core/results",
         batch_size= 8,

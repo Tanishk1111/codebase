@@ -39,7 +39,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
 
     def __init__(self, image_dir: str, breast_csv: str, wsi_ids: list[str], gene_ids: list[str], 
                  wsi_to_crops: Optional[Dict[str, Set[Tuple[int, int, int, int]]]] = None,
-                 crop_method: Literal["train", "evaluate"] = "train", aug_seq_list: Optional[List[List[BaseAugmentation]]] = None) -> None:
+                 crop_method: Literal["outside", "inside"] = "outside", aug_seq_list: Optional[List[List[BaseAugmentation]]] = None) -> None:
         """
         Initialize the breast training data adapter.
         
@@ -188,7 +188,7 @@ class BreastTrainingDataAdapter(BaseTrainingDataAdapter):
                     break
             
             # Keep or exclude based on method
-            if (self.crop_method == 'train' and not inside) or (self.crop_method == 'evaluate' and inside):
+            if (self.crop_method == 'outside' and not inside) or (self.crop_method == 'inside' and inside):
                 filtered_rows.append(idx)
         
         # Filter the dataframe

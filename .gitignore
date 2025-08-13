@@ -8,12 +8,15 @@ wheels/
 
 # Virtual environments
 .venv
+.vscode
 
 # Testing
 .pytest_cache/
 tests/test_data/
 usage/
 results/
+experiments/
+data/
 
 #models
 *.pth
