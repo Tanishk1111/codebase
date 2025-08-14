@@ -17,6 +17,7 @@ usage/
 results/
 experiments/
 data/
+nohup.out
 
 #models
 *.pth
